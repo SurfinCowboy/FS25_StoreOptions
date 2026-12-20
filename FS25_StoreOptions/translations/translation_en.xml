@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<l10n>
+    <elements>
+        <e k="DT_config_power"   v="Engine power"/>
+        <e k="DT_config_speed"   v="Top speed"/>
+        <e k="DT_config_chassis" v="Chassis"/>
+        <e k="DT_level_stock"    v="Stock"/>
+        <e k="DT_level_auto"     v="Auto"/>
+        <e k="DT_level_sport"    v="Sport"/>
+        <e k="DT_level_race"     v="Race"/>
+        <e k="input_DT_TOGGLE_TRACTION" v="Toggle traction control"/>
+        <e k="DT_action_tractionOn"     v="Turn on traction control"/>
+        <e k="DT_action_tractionOff"    v="Turn off traction control"/>
+        <e k="DT_notify_tractionOn"     v="Traction control on"/>
+        <e k="DT_notify_tractionOff"    v="Traction control off"/>
+        <e k="DT_warning_wheelspin"     v="Wheelspin"/>
+        <e k="DT_warning_tractionActive" v="Traction control active"/>
+        <e k="input_DT_PARTY_TRICK"     v="Party trick"/>
+        <e k="DT_notify_partyOn"        v="Party trick on"/>
+        <e k="DT_notify_partyOff"       v="Party trick off"/>
+        <e k="SO_config_capacity"       v="Custom capacity"/>
+        <e k="SO_value_stock"           v="Stock"/>
+        <e k="SO_prompt_capacity"       v="Stock %s. Type liters, or x2 for double. Empty = stock."/>
+        <e k="SO_error_capacity"        v="Could not read that. Type x2 for double, or a size in liters like 30000."/>
+        <e k="SO_info_clamped"          v="Capacity can be %s to %s. Set to %s."/>
+        <e k="SO_config_cropTank"       v="Crop tank"/>
+        <e k="SO_value_noTank"          v="None (stock)"/>
+        <e k="SO_prompt_cropTank"       v="Crop tank in liters, e.g. 20000. 0 or empty = no tank."/>
+        <e k="SO_error_cropTank"        v="Could not read that. Type a size in liters like 20000, or leave it empty for no tank."/>
+        <e k="SO_info_cropTankClamped"  v="A crop tank can be %s to %s. Set to %s."/>
+        <e k="SO_config_capacitySeeds"  v="Capacity - Seeds"/>
+        <e k="SO_config_capacityFertilizer" v="Capacity - Fertilizer"/>
+        <e k="SO_config_capacityBunker" v="Capacity - Bunker"/>
+        <e k="SO_config_capacityAdditive" v="Capacity - Additive"/>
+        <e k="SO_config_discharge"     v="Unloading speed"/>
+        <e k="SO_value_auto_discharge"  v="Auto (follows capacity)"/>
+        <e k="SO_value_max_discharge"   v="Max (1,000,000 l/s)"/>
+        <e k="SO_tipSide_instant"       v="Back (instant)"/>
+        <e k="SO_settings_header"       v="Store Options"/>
+        <e k="SO_settings_engine"       v="Engine tuning"/>
+        <e k="SO_settings_engine_tip"   v="Engine power, top speed and chassis rows. Off puts every tuned vehicle back to stock at once and hides the rows in the shop. Each vehicle's choice is kept for when you switch it back on."/>
+        <e k="SO_settings_capacity"     v="Capacity &amp; unloading"/>
+        <e k="SO_settings_capacity_tip" v="Custom capacity, Unloading speed, the instant tip side, fast filling from pallets and unloading into one pallet. Switching it reloads the vehicles you changed as you go back to the game. Off: cargo above a tank's stock size is lost."/>
+        <e k="SO_settings_weight"       v="Cargo weight"/>
+        <e k="SO_settings_weight_tip"   v="Weight of the cargo in enlarged tanks. Real: every liter weighs what it should. Reduced: the bigger the tank, the less each liter weighs. None: no cargo weight."/>
+        <e k="SO_weight_real"           v="Real"/>
+        <e k="SO_weight_reduced"        v="Reduced"/>
+        <e k="SO_weight_none"           v="None"/>
+        <e k="SO_settings_pricing"      v="Option prices"/>
+        <e k="SO_settings_pricing_tip"  v="Free: every Store Options row is free. Paid: engine power, the Mole, bigger tanks, working width and heavier hang-on weights cost a realistic price (working speed, unloading speed, usage, top speed, chassis and tractor ballast stay free). Upgrades already on your vehicles are never charged."/>
+        <e k="SO_pricing_free"          v="Free"/>
+        <e k="SO_pricing_paid"          v="Paid"/>
+        <e k="SO_ask_pricing_title"     v="Store Options"/>
+        <e k="SO_ask_pricing"           v="Should the Store Options shop rows cost money?&#10;&#10;Free: every option is free.&#10;Paid: engine power, the Mole, bigger tanks, working width and heavier hang-on weights cost a realistic price. Upgrades already on your vehicles are never charged.&#10;&#10;You can change this any time in ESC &gt; ModHub."/>
+        <e k="SO_warn_title"            v="Store Options"/>
+        <e k="SO_warn_engine"           v="%d vehicle(s) have engine tuning. Switching it off puts them back to stock power, speed and chassis right away. Their choices are kept for when you switch it back on."/>
+        <e k="SO_warn_capacity"         v="%d vehicle(s) have a custom capacity or unloading speed. Switching it off reloads them at stock size as you go back to the game, and any cargo above a tank's stock size is LOST. Their choices are kept for when you switch it back on."/>
+        <e k="SO_warn_yes"              v="Switch off"/>
+        <e k="SO_warn_no"               v="Keep on"/>
+        <e k="SO_info_reload"           v="When you close the menu, %d vehicle(s) reload with the new setting. The game pauses for a few seconds while they do."/>
+        <e k="SO_notify_reloading"     v="Store Options: reloading %d vehicle(s)..."/>
+        <e k="SO_notify_reloaded"       v="Store Options: %d vehicle(s) reloaded"/>
+        <e k="SO_notify_reloadWaitOn"   v="Store Options: your vehicle was skipped. It reloads with its chosen capacity after you get out."/>
+        <e k="SO_notify_reloadWaitOff"  v="Store Options: your vehicle was skipped. It reloads at stock capacity after you get out, and cargo above that is LOST."/>
+        <e k="SO_notify_engineOn"       v="Store Options: engine tuning on, %d vehicle(s) tuned again"/>
+        <e k="SO_notify_engineOff"      v="Store Options: engine tuning off, %d vehicle(s) back to stock"/>
+        <e k="SO_notify_workSpeedOn"    v="Store Options: working speed on, %d implement(s) at their chosen speed"/>
+        <e k="SO_notify_workSpeedOff"   v="Store Options: working speed off, %d implement(s) back to stock"/>
+        <e k="SO_settings_workSpeed"    v="Working speed"/>
+        <e k="SO_settings_workSpeed_tip" v="The Working speed row for implements. Off puts every implement back to its stock working speed at once and hides the row in the shop. Each choice is kept for when you switch it back on."/>
+        <e k="SO_config_workSpeed"      v="Working speed"/>
+        <e k="SO_prompt_workSpeed"      v="Stock %s. Type +5 to add, -3 to take off, or 25 to set it. Empty = stock."/>
+        <e k="SO_error_workSpeed"       v="Could not read that. Type +5 to add, -3 to take off, or a speed like 25."/>
+        <e k="SO_config_workWidth"      v="Working width"/>
+        <e k="SO_settings_workWidth"    v="Working width"/>
+        <e k="SO_settings_workWidth_tip" v="The Working width row for tools without section control. Off puts every widened tool back to its stock width at once and hides the row in the shop. Each choice is kept for when you switch it back on."/>
+        <e k="SO_notify_workWidthOn"    v="Store Options: working width on, %d implement(s) at their chosen width"/>
+        <e k="SO_notify_workWidthOff"   v="Store Options: working width off, %d implement(s) back to stock"/>
+        <e k="SO_info_workSpeedClamped" v="Working speed can be %s to %s. Set to %s."/>
+        <e k="SO_settings_lockedMP" v="Multiplayer: only the host or an admin can change this."/>
+        <e k="SO_settings_workSpeed_blocked" v="Off while Adjust Working Speed is installed. Remove it from this save's mods and your implements' settings carry over to this row."/>
+        <e k="SO_settings_capacity_oldCapacity" v="Vehicles that have Adjustable Fill Level Advanced's capacity row use that row instead."/>
+        <e k="SO_settings_capacity_oldUnloading" v="Vehicles that have Adjustable Unloading Speed's row use that row instead."/>
+        <e k="SO_config_usage"          v="Usage"/>
+        <e k="SO_config_toolType"       v="Tool type"/>
+        <e k="SO_toolType_plow"         v="Plow"/>
+        <e k="SO_toolType_cultivator"   v="Cultivator"/>
+        <e k="SO_toolType_weeder"       v="Weeder"/>
+        <e k="SO_settings_usage"        v="Usage"/>
+        <e k="SO_settings_usage_tip"    v="The Usage row for sprayers, slurry tankers, spreaders and seeders: how much they use, from x0.1 to x5 (always free). The field is treated the same either way. Off puts every machine back to its stock usage at once and hides the row in the shop. Each choice is kept for when you switch it back on."/>
+        <e k="SO_notify_usageOn"        v="Store Options: usage on, %d machine(s) at their chosen usage"/>
+        <e k="SO_notify_usageOff"       v="Store Options: usage off, %d machine(s) back to stock usage"/>
+        <e k="SO_config_ballast"        v="Ballast"/>
+        <e k="SO_config_weight"         v="Weight"/>
+        <e k="SO_ballast_auto"          v="Auto (+%s)"/>
+        <e k="SO_ballast_autoNone"      v="Auto (none, stock engine)"/>
+        <e k="SO_ballast_none"          v="None (0 kg)"/>
+        <e k="SO_prompt_ballast"        v="Own weight %s. Ballast in kg, 0 = none, empty = Auto."/>
+        <e k="SO_error_ballast"         v="Could not read that. Type kg like 3000, 0 for none, or leave it empty for Auto."/>
+        <e k="SO_info_ballastCapped"    v="Ballast can be at most %s (twice the vehicle's own weight). Set to %s."/>
+        <e k="SO_prompt_weight"         v="Stock %s. Type +500 to add or 2500 to set it, up to %s. Empty = stock."/>
+        <e k="SO_error_weight"          v="Could not read that. Type +500 to add, or a weight in kg like 2500."/>
+        <e k="SO_info_weightClamped"    v="A weight can be %s to %s. Set to %s."/>
+        <e k="SO_settings_ballast"      v="Ballast &amp; weights"/>
+        <e k="SO_settings_ballast_tip"  v="The Ballast row for tractors and other driven vehicles (Auto adds weight as engine power goes up) and the Weight row for hang-on weights. Off puts every vehicle back to its stock weight at once and hides the rows in the shop. Each choice is kept for when you switch it back on."/>
+        <e k="SO_notify_ballastOn"      v="Store Options: ballast &amp; weights on, %d vehicle(s) at their chosen weight"/>
+        <e k="SO_notify_ballastOff"     v="Store Options: ballast &amp; weights off, %d vehicle(s) back to stock weight"/>
+    </elements>
+</l10n>

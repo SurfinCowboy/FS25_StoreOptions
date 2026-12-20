@@ -1,0 +1,21 @@
+# Built zips go on the Releases page, not in the repository
+*.zip
+
+# Never belongs here
+*.log
+log.txt
+*.bak
+*.dlc
+NOTES.md
+PLAN_*
+TESTING_*
+TESTER_MESSAGE_*
+testdata/
+References/
+backups/
+dist/
+
+# Made by Windows and editors
+Thumbs.db
+desktop.ini
+.vscode/

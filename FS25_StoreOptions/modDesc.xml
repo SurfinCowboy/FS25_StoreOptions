@@ -1,0 +1,159 @@
+﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
+<modDesc descVersion="113">
+    <author>SCG Modding</author>
+    <version>0.9.15.18</version>
+    <iconFilename>icon_StoreOptions.dds</iconFilename>
+
+    <title>
+        <en>Store Options</en>
+    </title>
+
+    <description>
+        <en><![CDATA[BETA - multiplayer support is new (see MULTIPLAYER below).
+
+NEW IN 0.9.15.0 - BALLAST & WEIGHTS: tuned tractors get heavier by themselves (Ballast = Auto), so the extra power reaches the ground instead of spinning the wheels. This includes tractors already in your save: a tractor with a power tune gains its Auto ballast as soon as you load. Type 0 in its Ballast row to keep it at its stock weight, or switch Ballast & weights off in the settings.
+
+Extra rows in the shop's configuration screen, for base game and mod vehicles alike. Pick them when you buy a machine, or change them later in the workshop. Free or Paid: you choose (see PRICES below).
+
+FORMERLY DRIVETUNE: delete FS25_DriveTune.zip from your mods folder before using this one. Your vehicles keep their settings.
+
+=== ENGINE TUNING (every vehicle with an engine) ===
+
+ENGINE POWER: Stock up to +1500%. Each option shows the real horsepower you get, worked out from the engine's own torque curve. Capped at 8,000 hp.
+
+TOP SPEED: Auto (default) raises top speed with engine power, up to 60 mph (97 km/h); a vehicle its maker built faster keeps its own speed. Stock keeps the maker's speed. +10% to +200% sets it yourself. Each option shows the resulting speed. Gearing is reset so top speed sits near the engine's strongest rpm, and brakes and cruise control follow. A speed you set yourself is capped at 100 mph (161 km/h).
+
+CHASSIS: Auto (default) picks Stock, Sport or Race from how far the vehicle was pushed (the 60 mph limit on Auto speed takes away no grip or brakes). Sport and Race add grip (more at the rear), lower the centre of mass, let the vehicle lean to the outside of a turn like a real one, and make the steering respond quicker at speed.
+
+MOLE (tractors only, not on the Fendt Mole mod itself): turns the tractor into a Fendt Mole, the FS22 or the FS25 one, with its engine, gearing, grip, weight and brakes. It replaces the Engine power, Top speed and Chassis rows, so those are hidden while it is on and come back with Off.
+
+TRACTION CONTROL (Sport, Race and Mole): press LAlt+T to switch it on. It quietly cuts power when the wheels spin more than 30%. Off after every reload.
+
+The shop's info panel shows the tuned horsepower and top speed.
+
+Works alongside Adjustable Engine Power: its boost adds on top of this mod's.
+
+=== CUSTOM CAPACITY (trailers, tanks, combines, buckets) ===
+
+Click the pencil field and type a size in liters (40000) or a multiplier (x2.5). Leave it empty for stock. Anything from a quarter of stock up to 10,000,000 liters.
+
+The size is the whole vehicle (all its hoppers, or every trailer of a set like a Super-B), and each hopper grows by the same amount. Harvesters whose small crop tank the game hides but that unload through a pipe (the Beans and Alpacas CASE IH Austoft 9900 and John Deere CH950) get the row too: once enlarged, the tank shows on the HUD and a full tank switches the harvester off. Seeders with a seed tank and a fertilizer tank get two rows instead, Capacity - Seeds and Capacity - Fertilizer, so each tank has its own size.
+
+The cargo pile grows with the tank, so it only looks full when it is full. Saved cargo is kept. How much an enlarged tank's cargo weighs is set in the settings (see below).
+
+Pallets and big bags can be enlarged too. One that comes filled from the shop (seed, fertilizer...) arrives full at its new size, and the extra contents are added to the price: a bag set to x35 costs 35 bags' worth. Empty ones cost nothing extra. Fuel, DEF, air and other supply tanks are left alone.
+
+BALERS keep their bale size. A baler with a silage or hay additive tank gets a Capacity - Additive row (type 5000 and one 5,000 l additive pallet fills it), and a baler with a bunker, like the Goeweil VARIO-Master, gets a Capacity - Bunker row. A bigger bunker still feeds the bale chamber at the stock speed.
+
+With Adjustable Fill Level Advanced installed, vehicles that have its capacity row use that row and Custom capacity is left out on them, so tanks are never enlarged twice. Everything it doesn't cover (balers, pallets, big bags...) keeps Custom capacity.
+
+CROP TANK (harvesters without a tank: forage harvesters, the Dewulf P3K Profi and ZKIVSE, the CASE IH Austoft 8800...): type a tank size in liters (empty = none, as stock). With a tank the harvester keeps its crop when no trailer is under the spout and empties it into the next one, like a combine; a full tank stops harvesting. Not on machines that fill their own pallets (Dewulf GCCI, P3CL Profi). Free.
+
+UNLOADING SPEED: right under Custom capacity. Auto (default) follows the capacity, so a bigger tank still empties a full load in the stock time. Or pick x0.5 to x100, or Max. Never faster than 1,000,000 liters per second. With Adjustable Unloading Speed installed, vehicles that have its row use that row instead.
+
+COMING FROM ADJUSTABLE FILL LEVEL ADVANCED OR ADJUSTABLE UNLOADING SPEED: your vehicles keep their settings. Load your save once with this mod, save, then remove the old mods. Settings you already made here are never overwritten.
+
+INSTANT UNLOAD: tipping trailers get an extra tip side, Back (instant). The box lifts four times faster and the whole load goes as soon as it starts pouring. Into pits, silos and trailers it is gone at once; onto the ground it can only go as fast as the pile can grow.
+
+=== WORKING SPEED (plows, cultivators, sprayers, mowers...) ===
+
+Click the pencil field and type in your own unit (mph or km/h): +5 adds to the stock working speed, -3 takes off, 25 sets it, empty = stock. Up to 30 mph, never below the implement's own stock speed. A sprayer's double-rate speed follows. Only on machines the game holds to a working speed (headers, plows, seeders, balers...), not on tractors, trucks or a combine's own body. Not offered on implements that bring their own working speed options. Off (and greyed out in the settings) while Adjust Working Speed is installed. Coming from Adjust Working Speed: remove it from the save's mods and your implements keep their settings.
+
+=== USAGE (sprayers, slurry tankers, spreaders, seeders) ===
+
+Pick how much the machine uses: x0.1, x0.25, x0.5, x0.75, Stock, x1.5, x2, x3 or x5. Covers liquid and solid fertilizer, slurry, digestate, manure, lime, herbicide and a seeder's seeds and fertilizer (one row for both). The field is treated the same either way: only the liters change. An injector left at Stock follows the choice of the slurry tanker it draws from. AI helpers that buy what they spread pay for the chosen amount. With Precision Farming, the factor applies to the amount its rate asks for. Always free.
+
+=== WORKING WIDTH (headers, plows, cultivators, seeders, mowers, balers, rakes...) ===
+
+Pick a width: Stock, 5, 10, 15, 20, 25, 30, 40, 50, 75 or 100 m (only widths wider than the tool's own are listed). The AI helper and the game's GPS (Auto) plan their passes with exactly the chosen width, and the tool cuts that plus its own stock overlap, so passes still overlap like a stock tool's (a header set to 25 m: GPS 25 m, cut about 26 m). The machine still looks its stock size. A seeder's fertilizer use follows the width. Not on sprayers, spreaders or tools with section control. On tools with their own width choice (a plow's extra furrow, a 6 / 9 / 12 m design) it widens the width you picked for the tool; a width narrower than that changes nothing and costs nothing.
+
+=== TOOL TYPE (plows, cultivators, disc harrows, power harrows, weeders) ===
+
+Turn the tool into another kind: Stock, Plow, Cultivator or Weeder (its own kind is not listed). It becomes the real thing: a cultivator set to Plow leaves plowed ground and the game treats it as a plow. It still looks like itself, does not turn over like a reversible plow, and has no work sound of the new kind. A turning plow made into a cultivator or weeder stays in the position it is in. Not on combined tools (plow with packer, cultivator with fertilizer or seeder, stump cutters) or on mods' own tool types. Free.
+
+=== BALLAST & WEIGHTS (tractors and other driven vehicles, hang-on weights) ===
+
+BALLAST: Auto (default) adds weight as engine power goes up: a quarter of the vehicle's own weight for every doubling of power, at most double its own weight (x16 power = twice as heavy). Nothing while the engine is stock, or while Engine tuning is off. Or type the ballast in kg (3000); 0 = no ballast. At most twice the vehicle's own weight. The ballast is placed for each tractor toward a real front / rear balance for how it is driven (4WD with equal wheels, front-assist, rear drive or front drive; combines always carry most of it on the front). Axles that carry ballast get longer spring travel, so the springs do not bottom out, at the height of its own balance point. It adds on top of the chassis and the party trick, never multiplied by them. Not on vehicles with a load limit (trailers, tanks, spreaders, loader wagons...). Always free.
+
+WEIGHT (hang-on weights, base game and mods): type +500 to add to the weight, or 2500 to set it, up to three times its own weight, never lighter. Empty = stock.
+
+The shop's weight figure follows the row. Weights are shown in t and kg.
+
+=== SETTINGS (ESC > ModHub, saved with each savegame) ===
+
+ENGINE TUNING, WORKING SPEED, WORKING WIDTH, USAGE, BALLAST & WEIGHTS and CAPACITY & UNLOADING On / Off: Off hides that part's shop rows and puts vehicles back to stock right away. Each vehicle's choice is kept, so switching back On restores it. Switching capacity reloads the changed vehicles as you return to the game; turning it off loses any cargo above a tank's stock size (you are asked first).
+
+CARGO WEIGHT for enlarged tanks: Real (full weight), Reduced (the bigger the tank, the less each liter weighs: a x4 tank full weighs 2 stock loads, x25 weighs 5) or None (default).
+
+OPTION PRICES: Free or Paid, asked once in each savegame and changeable here any time.
+
+=== MULTIPLAYER ===
+
+Every player needs this exact same zip (unzipped mods don't run in multiplayer). The settings belong to the game's host (or dedicated server): only the host or an admin can change them, and every player gets them on joining. Shop and workshop rows are open to anyone the game lets buy vehicles. Switching capacity reloads the changed vehicles at once; a vehicle somebody is driving, or an AI helper is using, changes after they are done with it.
+
+=== PRICES (Paid) ===
+
+ENGINE POWER is priced by the horsepower you end up with. Up to the maker's biggest engine you pay what the shop charges for its own engines (e.g. $500 per hp on a Landini REX 4), so tuning a small engine never undercuts buying the big one. Past the maker's biggest engine you pay real-world tuning stages, a share of the vehicle's price: up to +20% 1% (at least $750), +50% 5%, +100% 15%, then 25%, 35%, 45%, at most 50%. Top speed and chassis come with it.
+
+MOLE: $38,900, the price of the Mole engine in the Fendt Mole mod, instead of the engine power price.
+
+CAPACITY: up to the biggest factory tank, the vehicle's own tank price; beyond it, each time the tank doubles: trailers 30% of the trailer's price, machines (combines, sprayers, seeders, trucks...) the tank's liters x $0.80, a real tank-extension price. Balers pay that for each tank on its own. Pallets and big bags only pay for extra contents. Unloading speed and the crop tank are free.
+
+WORKING WIDTH: $250 per meter added beyond the tool's own width. Working speed and usage are free.
+
+HANG-ON WEIGHTS: $1.25 per kg added beyond the weight's own (a 3,300 kg weight set to 5,000 kg costs $2,125). Tractor ballast is free.
+
+In the workshop you only pay for going higher than what the vehicle has or has paid for before; going lower is free (no refunds), and going back up to a level you already paid for is free. Upgrades already on your vehicles when you switch to Paid are never charged. What you pay is added to the vehicle's value, so it counts when you sell it.
+
+Credits: power and gearing maths from the "FS19 torqueScale, HP and Speed calculator" by Jens Ejvinsson, peak-power formula by Stegei (GIANTS). Idea inspired by Powertrain Upgrade by FastFarm Dad. Mole values from the Fendt Mole mods by Beretta_HD, used with their OK.]]></en>
+    </description>
+
+    <multiplayer supported="true"/>
+
+    <l10n filenamePrefix="translations/translation"/>
+
+    <actions>
+        <action name="DT_TOGGLE_TRACTION" category="VEHICLE"/>
+        <action name="DT_PARTY_TRICK" category="VEHICLE"/>
+    </actions>
+
+    <inputBinding>
+        <actionBinding action="DT_TOGGLE_TRACTION">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_t"/>
+        </actionBinding>
+        <actionBinding action="DT_PARTY_TRICK">
+            <binding device="KB_MOUSE_DEFAULT" input="KEY_lalt KEY_c"/>
+        </actionBinding>
+    </inputBinding>
+
+    <specializations>
+        <specialization name="driveTune" className="DriveTune" filename="scripts/DriveTune.lua"/>
+        <specialization name="storeOptions" className="StoreOptions" filename="scripts/StoreOptions.lua"/>
+    </specializations>
+
+    <extraSourceFiles>
+        <sourceFile filename="scripts/DriveTuneMath.lua"/>
+        <sourceFile filename="scripts/DriveTuneSettings.lua"/>
+        <sourceFile filename="scripts/DriveTuneToggleEvent.lua"/>
+        <sourceFile filename="scripts/SoTractionWarningEvent.lua"/>
+        <sourceFile filename="scripts/DriveTuneConfig.lua"/>
+        <sourceFile filename="scripts/DriveTuneShop.lua"/>
+        <sourceFile filename="scripts/SoValueConfig.lua"/>
+        <sourceFile filename="scripts/SoWorkSpeed.lua"/>
+        <sourceFile filename="scripts/SoWeight.lua"/>
+        <sourceFile filename="scripts/SoWorkWidth.lua"/>
+        <sourceFile filename="scripts/SoUsage.lua"/>
+        <sourceFile filename="scripts/SoToolType.lua"/>
+        <sourceFile filename="scripts/SoMolePreset.lua"/>
+        <sourceFile filename="scripts/SoCropTank.lua"/>
+        <sourceFile filename="scripts/SoBalerCrops.lua"/>
+        <sourceFile filename="scripts/SoCarryOver.lua"/>
+        <sourceFile filename="scripts/SoFillAndUnload.lua"/>
+        <sourceFile filename="scripts/SoNoticeEvent.lua"/>
+        <sourceFile filename="scripts/SoSettings.lua"/>
+        <sourceFile filename="scripts/SoSettingsEvent.lua"/>
+        <sourceFile filename="scripts/SoSettingsMenu.lua"/>
+        <sourceFile filename="scripts/SoPricing.lua"/>
+        <sourceFile filename="scripts/DriveTuneMain.lua"/>
+    </extraSourceFiles>
+</modDesc>

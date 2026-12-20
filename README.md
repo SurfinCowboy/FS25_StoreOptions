@@ -15,7 +15,7 @@ Store Options adds extra rows to the shop's configuration screen, for base game 
 - **Engine power**: Stock up to +1500%, with the real horsepower shown for each step (8,000 hp at most).
 - **Top speed**: follows the engine power by itself, or set it yourself.
 - **Chassis**: Stock, Sport or Race, for more grip and steadier driving. Sport and Race come with traction control (left Alt + T).
-- **Mole**: turns a tractor into a Fendt Mole, the FS22 or the FS25 one.
+- **Mole**: turns a tractor into a Fendt Mole, the FS22 or the FS25 one, using the values of Beretta_HD's Fendt Mole mods.
 - **Custom capacity**: type the tank size you want, in liters (40000) or as a multiplier (x2.5). For trailers, tanks, combines, buckets, seeders, pallets and big bags.
 - **Crop tank**: gives a tank to harvesters that don't have one.
 - **Unloading speed**: follows the capacity by itself, or pick one. Tipping trailers also get an instant tip side.
@@ -78,5 +78,9 @@ Please add your `log.txt` from `Documents\My Games\FarmingSimulator2025`. Copy i
 - Mole values from the Fendt Mole mods by Beretta_HD, used with his OK.
 
 Store Options is a fan-made mod. It is not made or supported by GIANTS Software.
+
+## Licence
+
+All rights reserved. You may play the mod, put the unchanged zip on your server and show it in videos and streams. Please don't upload it anywhere else, change and re-release it, or sell it: share a link to this page instead. The details are in [LICENSE](LICENSE).
 
 What changed in each version: [CHANGELOG.md](CHANGELOG.md)

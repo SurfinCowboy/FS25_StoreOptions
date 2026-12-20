@@ -75,7 +75,7 @@ Please add your `log.txt` from `Documents\My Games\FarmingSimulator2025`. Copy i
 - Power and gearing maths from the "FS19 torqueScale, HP and Speed calculator" by Jens Ejvinsson.
 - Peak-power formula by Stegei (GIANTS).
 - Idea inspired by Powertrain Upgrade by FastFarm Dad.
-- Mole values from the Fendt Mole mods by Beretta_HD, used with their OK.
+- Mole values from the Fendt Mole mods by Beretta_HD, used with his OK.
 
 Store Options is a fan-made mod. It is not made or supported by GIANTS Software.
 

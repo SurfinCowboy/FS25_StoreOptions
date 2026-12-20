@@ -101,10 +101,10 @@ SoMole.PRESETS = {
 }
 SoMole.ORDER = { "fs22", "fs25" }
 
--- Paid mode: Beretta_HD's own price of "The Mole 8000hp" engine on their FS25 Fendt 1000
--- (vario1000.xml motorConfiguration 7, price 38900; their 1050 Vario is 33000).
+-- Paid mode: Beretta_HD's own price of "The Mole 8000hp" engine on his FS25 Fendt 1000
+-- (vario1000.xml motorConfiguration 7, price 38900; his 1050 Vario is 33000).
 -- The game charges an engine option's full price, so this is also what turning
--- an owned 1050 into the Mole costs in their mod. The same for both Moles: there is
+-- an owned 1050 into the Mole costs in his mod. The same for both Moles: there is
 -- no FS22 price to read. Charged INSTEAD of the Engine power price, never on top.
 SoMole.PRICE = 38900
 
@@ -195,7 +195,7 @@ function SoMole.chassisFor(vehicle, base, preset)
             scale = wheelbase / SoMole.FENDT1000_WHEELBASE
         end
         comBack = preset.comBack * scale
-        -- on the Fendt 1000 itself Beretta_HD's shift is used exactly as they made it
+        -- on the Fendt 1000 itself Beretta_HD's shift is used exactly as he made it
         if stock ~= nil and stock.z ~= nil and vehicle.configFileName ~= SoMole.FENDT1000_XML then
             local limit = rearZ + wheelbase * SoMole.MIN_COM_AHEAD_OF_REAR
             local maxBack = math.max(0, stock.z - limit)

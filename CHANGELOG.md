@@ -3,11 +3,11 @@
 Newest first. The 0.9 versions are beta versions.
 
 ## 0.9.16.2 (2027-01-01)
+- First public beta.
 - The engine, top speed and cruise control code is rewritten on the game's own functions. Every number stays the same as before.
 - Author is now Surfin Cowboy Modding.
 
 ## 0.9.16.1 (2026-12-31)
-- First public beta.
 - The file is now called `FS25_SCG_StoreOptions.zip`. Delete the old `FS25_StoreOptions.zip`, and tick Store Options in the mod list before you load your save.
 - A message warns you when the old file is still switched on too.
 - The texts now say where the settings are in the game.

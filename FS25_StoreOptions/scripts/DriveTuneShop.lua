@@ -51,8 +51,8 @@ local originalGetSpecValueMaxSpeed = Motorized.getSpecValueMaxSpeed
 
 function DriveTuneShop.getSpecValueMaxSpeed(storeItem, realItem, configurations, saleItem, returnValues, returnRange)
     local spec = tunedSpec(realItem)
-    if spec ~= nil and spec.base.maxForwardSpeed ~= nil and spec.base.maxForwardSpeed > 0 then
-        local maxSpeedKmh = spec.base.maxForwardSpeed * (spec.speedFactor or 1) * 3.6
+    if spec ~= nil and spec.base.forward.speed ~= nil and spec.base.forward.speed > 0 then
+        local maxSpeedKmh = spec.base.forward.speed * (spec.speedFactor or 1) * 3.6
         if returnValues then
             -- NOT rounded: the panel converts this to mph and then cuts the
             -- decimals off ("%1d", ShopConfigScreen.lua:527). Rounding km/h first

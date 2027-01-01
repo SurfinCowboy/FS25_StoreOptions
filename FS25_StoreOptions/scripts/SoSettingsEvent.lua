@@ -3,7 +3,7 @@
 -- =============================================================
 -- Multiplayer plan STEP 2 (PLAN_MP_0.9.14.md). The SERVER owns the settings
 -- (module On/Off, cargo weight, Free/Paid): only it reads and writes the
--- savegame's FS25_StoreOptions.xml. This one message carries all of them:
+-- savegame's FS25_SCG_StoreOptions.xml. This one message carries all of them:
 --
 --   JOIN     server -> one joining player, sent just BEFORE the game sends that
 --            player the vehicles (Server:sendObjects, see SoSettings install),

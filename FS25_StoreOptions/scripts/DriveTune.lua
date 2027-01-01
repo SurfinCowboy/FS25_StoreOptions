@@ -17,9 +17,9 @@
 DriveTune = {}
 
 -- The clutch can only pass this much torque on to the wheels; the game sets it
--- to 5 kN*m for every vehicle (VehicleMotor.lua:77). A tuned engine would hit
--- that wall, so it is raised to keep at least this much headroom over peak.
-DriveTune.CLUTCH_HEADROOM = 2.0
+-- to 5 kN*m for every vehicle (VehicleMotor.lua:35). A tuned engine would hit
+-- that wall, so it is raised to at least this many times the peak torque.
+DriveTune.CLUTCH_RESERVE = 2
 
 -- Chassis strengths (agreed 2026-10-23, to be tuned after testing).
 --   frontGrip / rearGrip  multiply each wheel's frictionScale (grip on every surface)
@@ -102,6 +102,7 @@ end
 -- the original as `superFunc` and must call it, so other mods' layers still run.
 function DriveTune.registerOverwrittenFunctions(vehicleType)
     SpecializationUtil.registerOverwrittenFunction(vehicleType, "controlVehicle", DriveTune.controlVehicle)
+    SpecializationUtil.registerOverwrittenFunction(vehicleType, "setCruiseControlMaxSpeed", DriveTune.setCruiseControlMaxSpeed)
 end
 
 
@@ -124,6 +125,7 @@ function DriveTune:onLoad(savegame)
         return
     end
     spec.base = nil          -- stock engine values, captured in onPostLoad
+    spec.savedCruiseRead = true -- see DriveTune:setCruiseControlMaxSpeed
     spec.powerFactor = 1     -- what was actually applied (after the 8,000 hp cap)
     spec.chassisLevel = "stock"
     spec.tcEnabled = false   -- traction control: off until the player turns it on
@@ -697,6 +699,21 @@ function DriveTune:controlVehicle(superFunc, acceleratorPedal, ...)
 end
 
 
+-- Our layer on the game's setCruiseControlMaxSpeed. While a vehicle loads, the
+-- game hands over the speeds from the savegame here (Drivable.lua:191-194) and
+-- cuts them down to the stock limit, because the faster gearing isn't on yet.
+-- We remember what was asked for; setCruiseLimits asks again once it is.
+-- Only until our onLoad, which runs after Drivable's: a tractor with its seat
+-- turned round calls this again later in the load, with the cut-down speeds.
+function DriveTune:setCruiseControlMaxSpeed(superFunc, speed, speedReverse, ...)
+    local spec = DriveTune.getSpec(self)
+    if spec ~= nil and not spec.savedCruiseRead then
+        spec.savedCruise = { forward = speed, reverse = speedReverse }
+    end
+    return superFunc(self, speed, speedReverse, ...)
+end
+
+
 -- Multiplayer join: the server tells a joining player whether traction control
 -- and the party trick are on for each vehicle. Both sides must write and read
 -- the same things in the same order.
@@ -720,114 +737,139 @@ function DriveTune:onReadStream(streamId, connection)
 end
 
 
--- Copies the untouched stock engine values. Read once, before we change anything.
-local function captureBase(motor)
-    if motor == nil or motor.torqueCurve == nil then
-        return nil
-    end
+-- ============================================================
+-- Engine and gearing, built on the game's own functions (0.9.16.2)
+-- ============================================================
+-- readStock looks at the engine once, as the game built it. Everything after
+-- that is "stock times something", so nothing can ever add up.
 
-    local base = {}
+-- Where the game keeps the gearing of each driving direction. Every vehicle
+-- has either a CVT band (fastest and slowest ratio) or a list of gears, never
+-- both (Motorized.lua:1142-1167). The Origin fields are the lasting values:
+-- VehicleMotor:setTransmissionDirection copies them into the ones in use.
+local FORWARD = {
+    speed = "maxForwardSpeedOrigin",
+    fastRatio = "minForwardGearRatioOrigin",
+    slowRatio = "maxForwardGearRatioOrigin",
+    gears = "forwardGears",
+}
+local REVERSE = {
+    speed = "maxBackwardSpeedOrigin",
+    fastRatio = "minBackwardGearRatioOrigin",
+    slowRatio = "maxBackwardGearRatioOrigin",
+    gears = "backwardGears",
+}
 
-    -- The torque curve: each point's rpm and its torque (already x torqueScale).
-    base.torque = {}
-    for _, keyframe in ipairs(motor.torqueCurve.keyframes or {}) do
-        if keyframe.time ~= nil then
-            table.insert(base.torque, { rpm = keyframe.time, value = motor.torqueCurve:get(keyframe.time) })
+
+-- One direction as it is now: top speed (m/s), and its band or its gears.
+local function readSide(motor, names)
+    local side = { speed = motor[names.speed], fastRatio = motor[names.fastRatio], slowRatio = motor[names.slowRatio] }
+    if motor[names.gears] ~= nil then
+        side.gears = {}
+        for i, gear in ipairs(motor[names.gears]) do
+            side.gears[i] = gear.ratio
         end
     end
-    if #base.torque == 0 then
-        return nil
-    end
-
-    -- Values the game worked out from the curve once, in VehicleMotor.new.
-    -- PowerConsumer reads peakMotorPower to decide if an implement is too heavy.
-    base.peakMotorTorque = motor.peakMotorTorque or 0
-    base.peakMotorPower = motor.peakMotorPower or 0          -- kW
-    base.maxClutchTorque = motor.maxClutchTorque or 5
-
-    -- Engine "feel": flywheel inertia and internal friction (damping).
-    base.rotInertia = motor:getRotInertia()
-    base.dampingFullThrottle = motor.dampingRateFullThrottle
-    base.dampingZeroThrottleClutchEngaged = motor.dampingRateZeroThrottleClutchEngaged
-    base.dampingZeroThrottleClutchDisengaged = motor.dampingRateZeroThrottleClutchDisengaged
-
-    -- Speed and gearing. The *Origin fields are the real stock values: the game
-    -- copies them back into the live fields on every direction change
-    -- (VehicleMotor:setTransmissionDirection, VehicleMotor.lua:2355).
-    base.maxRpm = motor.maxRpm
-    base.minRpm = motor.minRpm
-    base.maxForwardSpeed = motor.maxForwardSpeedOrigin or motor.maxForwardSpeed       -- m/s
-    base.maxBackwardSpeed = motor.maxBackwardSpeedOrigin or motor.maxBackwardSpeed    -- m/s
-    base.minForwardGearRatio = motor.minForwardGearRatioOrigin                       -- CVT only
-    base.maxForwardGearRatio = motor.maxForwardGearRatioOrigin
-    base.minBackwardGearRatio = motor.minBackwardGearRatioOrigin
-    base.maxBackwardGearRatio = motor.maxBackwardGearRatioOrigin
-    base.forwardGearRatios = nil                                                     -- gearbox only
-    if motor.forwardGears ~= nil then
-        base.forwardGearRatios = {}
-        for i, gear in ipairs(motor.forwardGears) do
-            base.forwardGearRatios[i] = gear.ratio
-        end
-    end
-    base.backwardGearRatios = nil
-    if motor.backwardGears ~= nil then
-        base.backwardGearRatios = {}
-        for i, gear in ipairs(motor.backwardGears) do
-            base.backwardGearRatios[i] = gear.ratio
-        end
-    end
-    base.brakeForce = motor.brakeForce
-    -- applySpeed recomputes this for new gears; kept so Off can put it back (0.9.6.0).
-    base.maxClutchSpeedDifference = motor.maxClutchSpeedDifference
-
-    -- rpm of peak torque and of peak power, for the spreadsheet's gear ratio.
-    local points = {}
-    for i, point in ipairs(base.torque) do
-        points[i] = { rpm = point.rpm, torque = point.value }
-    end
-    base.maxTorqueRpm = DriveTuneMath.maxTorqueRpm(points)
-    base.maxPowerRpm = (motor.peakMotorPowerRotSpeed or 0) * 30 / math.pi
-
-    return base
+    return side
 end
 
 
--- Cruise control limits are set by Drivable from the STOCK speed before we get
--- here (Drivable.lua:185-191), so they are captured separately.
-local function captureCruiseControl(vehicle, base)
+-- Puts one direction on the engine: this top speed, and the stock gearing in
+-- `side` times `scale` (1 = stock). On a CVT only the fast end of the band
+-- moves, so crawling and field work stay as the maker built them. In a gearbox
+-- every gear moves by the same share, like a taller final drive.
+local function setSide(motor, names, side, speed, scale)
+    motor[names.speed] = speed
+    motor[names.fastRatio] = side.fastRatio ~= nil and side.fastRatio * scale or nil
+    motor[names.slowRatio] = side.slowRatio
+    for i, ratio in ipairs(side.gears or {}) do
+        motor[names.gears][i].ratio = ratio * scale
+    end
+end
+
+
+-- After setSide: the game takes the new values into use, for whichever way
+-- round the vehicle is being driven. Then the speed up to which the clutch
+-- slips, which the game works out only once (VehicleMotor.lua:55-68): how fast
+-- the quickest gear goes at the lowest rpm. The game has a function for that.
+local function useNewGearing(motor)
+    motor:setTransmissionDirection(motor.transmissionDirection)
+
+    local slipSpeed = 0
+    for _, names in ipairs({ FORWARD, REVERSE }) do
+        if motor[names.gears] ~= nil then
+            slipSpeed = math.max(slipSpeed, VehicleMotor.calculatePhysicalMaximumSpeed(nil, motor[names.gears], motor:getMinRpm()))
+        end
+    end
+    motor.maxClutchSpeedDifference = slipSpeed
+end
+
+
+-- The stock engine, or nil when there is none to tune.
+local function readStock(vehicle, motor)
+    local curve = motor ~= nil and motor:getTorqueCurve() or nil
+    if curve == nil or curve.keyframes == nil or #curve.keyframes == 0 then
+        return nil
+    end
+
+    -- for the spreadsheet's gear ratio: the rpm of peak torque and peak power
+    local points = {}
+    for i, keyframe in ipairs(curve.keyframes) do
+        points[i] = { rpm = keyframe.time, torque = keyframe[1] }
+    end
+
+    local stock = {
+        -- The maker's own curve object. We never change it, we swap it for a
+        -- stronger one, so putting it back is all that Off needs.
+        curve = curve,
+        torqueRpm = DriveTuneMath.maxTorqueRpm(points),
+        powerRpm = motor.peakMotorPowerRotSpeed * 30 / math.pi,
+        -- PowerConsumer reads this one to decide if an implement is too heavy
+        peakMotorPower = motor.peakMotorPower,                                   -- kW
+        clutchTorque = motor:getMaxClutchTorque(),
+        -- flywheel and internal friction: how quickly the engine revs and settles
+        rotInertia = motor:getRotInertia(),
+        dampingScale = motor:getDampingRateFullThrottle() / VehicleMotor.DEFAULT_DAMPING_RATE_FULL_THROTTLE,
+        minRpm = motor:getMinRpm(),
+        maxRpm = motor:getMaxRpm(),
+        brakeForce = motor:getBrakeForce(),
+        forward = readSide(motor, FORWARD),
+        reverse = readSide(motor, REVERSE),
+    }
+
+    -- Drivable has set the cruise control up from the stock speed by now
     local drivable = vehicle.spec_drivable
     if drivable ~= nil and drivable.cruiseControl ~= nil then
-        base.ccMaxSpeed = drivable.cruiseControl.maxSpeed                -- km/h
-        base.ccMaxSpeedReverse = drivable.cruiseControl.maxSpeedReverse  -- km/h
+        stock.cruise = { forward = drivable.cruiseControl.maxSpeed, reverse = drivable.cruiseControl.maxSpeedReverse }   -- km/h
     end
+    return stock
 end
 
 
--- Rebuilds the engine at `factor` x stock power.
-local function applyPower(motor, base, factor)
-    -- A new curve built the same way Motorized:loadMotor builds the original
-    -- (Motorized.lua:1533-1555). Multiplying every point by the factor is the
-    -- same as multiplying torqueScale in the XML: same shape, same peak rpm.
-    local curve = AnimCurve.new(linearInterpolator1)
-    for _, point in ipairs(base.torque) do
-        curve:addKeyframe({ point.value * factor, time = point.rpm })
+-- The engine at `factor` x stock power. Every torque in the curve goes up by
+-- the same share, which is what a higher torqueScale does when the game builds
+-- an engine from XML (Motorized.lua:1192): same shape, same peak rpm.
+local function setPower(motor, base, factor)
+    local curve = base.curve
+    if factor ~= 1 then
+        curve = AnimCurve.new(linearInterpolator1)
+        for _, keyframe in ipairs(base.curve.keyframes) do
+            curve:addKeyframe({ keyframe[1] * factor, time = keyframe.time })
+        end
     end
     motor.torqueCurve = curve
-
-    motor.peakMotorTorque = base.peakMotorTorque * factor
+    -- what the game worked out from the curve when it built the engine
+    motor.peakMotorTorque = curve:getMaximum()
     motor.peakMotorPower = base.peakMotorPower * factor
+    motor.maxClutchTorque = math.max(base.clutchTorque, motor:getPeakTorque() * DriveTune.CLUTCH_RESERVE)
 
-    motor.maxClutchTorque = math.max(base.maxClutchTorque, motor.peakMotorTorque * DriveTune.CLUTCH_HEADROOM)
-
-    -- Inertia and damping grow with torque, so the engine revs up and settles
-    -- at the same pace as stock instead of flaring and dropping sharply. The
-    -- game's own default inertia is peak torque / 600 (VehicleMotor.lua:276),
-    -- which is why the Fendt Mole's big engines got heavier flywheels for free;
-    -- the Mole also raised damping 4.5 -> 15.8 by hand. We scale both together.
+    -- Flywheel and damping grow along, so the engine revs up and settles at the
+    -- same pace as stock instead of flaring and dropping sharply. The game's own
+    -- default flywheel is peak torque / 600 (VehicleMotor.lua:184), which is why
+    -- the Fendt Mole's big engines got heavier ones for free; the Mole also
+    -- raised damping 4.5 -> 15.8 by hand.
     motor:setRotInertia(base.rotInertia * factor)
-    motor.dampingRateFullThrottle = base.dampingFullThrottle * factor
-    motor.dampingRateZeroThrottleClutchEngaged = base.dampingZeroThrottleClutchEngaged * factor
-    motor.dampingRateZeroThrottleClutchDisengaged = base.dampingZeroThrottleClutchDisengaged * factor
+    motor:setDampingRateScale(base.dampingScale * factor)
 end
 
 
@@ -866,167 +908,87 @@ end
 -- The forward top speed (m/s) for `speedFactor` x stock, after the 100 mph cap
 -- and rounding to whole mph (DriveTuneMath.roundTopSpeed), plus the factor that actually achieves.
 local function speedTarget(base, speedFactor)
-    local targetFwd = DriveTuneMath.roundTopSpeed(math.min(base.maxForwardSpeed * speedFactor, DriveTuneMath.MAX_SPEED_MS))
-    return targetFwd, targetFwd / base.maxForwardSpeed
+    local stockMs = base.forward.speed
+    local reached = DriveTuneMath.roundTopSpeed(math.min(stockMs * speedFactor, DriveTuneMath.MAX_SPEED_MS))
+    return reached, reached / stockMs
 end
 
 
--- Rebuilds speed, gearing and cruise control for `speedFactor` x stock top
--- speed (the brakes are set in applyTuneParts since 0.9.15.7). Returns the speed factor actually achieved (after the 100 mph cap).
-local function applySpeed(vehicle, motor, base, speedFactor, savegame, isLive)
-    local targetFwd, achieved = speedTarget(base, speedFactor)
+-- New cruise control limits in km/h. The set speed stays the player's own, and
+-- the game's setCruiseControlMaxSpeed keeps it inside the limits:
+--   while playing: what is set right now
+--   at load: what was saved (caught by DriveTune:setCruiseControlMaxSpeed), or
+--   the new limit on a new vehicle, like the game does with a stock one
+local function setCruiseLimits(vehicle, forwardKmh, reverseKmh, isLive)
+    local drivable = vehicle.spec_drivable
+    local cruise = drivable ~= nil and drivable.cruiseControl or nil
+    if cruise == nil then
+        return
+    end
+    cruise.maxSpeed, cruise.maxSpeedReverse = forwardKmh, reverseKmh
+
+    local spec = DriveTune.getSpec(vehicle)
+    local saved = spec ~= nil and spec.savedCruise or {}
+    if isLive then
+        saved = { forward = cruise.speed, reverse = cruise.speedReverse }
+    end
+    vehicle:setCruiseControlMaxSpeed(saved.forward or forwardKmh, saved.reverse or reverseKmh)
+end
+
+
+-- A cruise limit the game can use: whole km/h, and at most 255 because it is
+-- sent to other players as one byte (Drivable.lua:276-277).
+local function cruiseLimit(kmh)
+    return math.clamp(MathUtil.round(kmh), 1, 255)
+end
+
+
+-- Gearing, top speed and cruise control for `speedFactor` x the stock top
+-- speed (the brakes are set in applyTuneParts since 0.9.15.7). Returns the
+-- factor actually reached (100 mph cap).
+local function setTopSpeed(vehicle, motor, base, speedFactor, isLive)
+    local forward, reverse = base.forward, base.reverse
+    local forwardMs, achieved = speedTarget(base, speedFactor)
     if achieved <= 1.0001 then
         return 1
     end
-    -- Reverse rises by the same proportion as forward (Surfin, 2026-10-23). The
-    -- game always fills maxBackwardSpeed in (VehicleMotor.lua:221), but if it
-    -- ever didn't, reverse is left exactly as it was.
-    local targetBwd = base.maxBackwardSpeed
-    if targetBwd ~= nil and targetBwd > 0 then
-        targetBwd = DriveTuneMath.roundTopSpeed(math.min(targetBwd * achieved, DriveTuneMath.MAX_SPEED_MS))
-    else
-        targetBwd = nil
+    -- reverse rises by the same share as forward (Surfin, 2026-10-23)
+    local reverseMs = DriveTuneMath.roundTopSpeed(math.min(reverse.speed * achieved, DriveTuneMath.MAX_SPEED_MS))
+
+    -- How much taller a direction's gearing must be to reach a speed, the
+    -- spreadsheet's way. 1 = it already gets there.
+    local function scaleFor(side, speedMs)
+        local quickest = side.fastRatio or fastestGearboxRatio(side.gears, motor.gearGroups)
+        return DriveTuneMath.gearScaleFor(quickest, base.torqueRpm, base.powerRpm, base.maxRpm, speedMs)
     end
 
-    local function scaleFor(stockMinRatio, targetMs)
-        return DriveTuneMath.gearScaleFor(stockMinRatio, base.maxTorqueRpm, base.maxPowerRpm, base.maxRpm, targetMs)
+    local forwardScale = scaleFor(forward, forwardMs)
+    if forward.gears ~= nil and reverse.gears == nil and reverse.fastRatio == nil then
+        -- no reverse gears: the game reverses in the forward ones, so they
+        -- have to be tall enough for both
+        forwardScale = math.min(forwardScale, scaleFor(forward, reverseMs))
     end
+    setSide(motor, FORWARD, forward, forwardMs, forwardScale)
+    setSide(motor, REVERSE, reverse, reverseMs, scaleFor(reverse, reverseMs))
+    useNewGearing(motor)
 
-    -- ---- forward gearing ----
-    if base.minForwardGearRatio ~= nil then
-        -- CVT: only the fast end of the ratio band moves. The slow end (max
-        -- ratio) stays stock, so crawling and field work are untouched.
-        local scale = scaleFor(base.minForwardGearRatio, targetFwd)
-        motor.minForwardGearRatioOrigin = base.minForwardGearRatio * scale
-        motor.maxForwardGearRatioOrigin = base.maxForwardGearRatio
-    elseif base.forwardGearRatios ~= nil then
-        -- Gearbox: every gear moves by the same amount, like fitting a taller
-        -- final drive, so the steps between gears stay as the maker built them.
-        local scale = scaleFor(fastestGearboxRatio(base.forwardGearRatios, motor.gearGroups), targetFwd)
-        if base.backwardGearRatios == nil and base.minBackwardGearRatio == nil and targetBwd ~= nil then
-            -- No reverse gears of its own: reverse uses these same gears, so
-            -- one scale has to serve both directions.
-            scale = math.min(scale, scaleFor(fastestGearboxRatio(base.forwardGearRatios, motor.gearGroups), targetBwd))
-        end
-        for i, ratio in ipairs(base.forwardGearRatios) do
-            motor.forwardGears[i].ratio = ratio * scale
-        end
+    if base.cruise ~= nil then
+        local reverseGain = reverse.speed > 0 and reverseMs / reverse.speed or 1
+        setCruiseLimits(vehicle, cruiseLimit(base.cruise.forward * achieved), cruiseLimit(base.cruise.reverse * reverseGain), isLive)
     end
-
-    -- ---- reverse gearing ----
-    if targetBwd ~= nil then
-        if base.minBackwardGearRatio ~= nil then
-            local scale = scaleFor(base.minBackwardGearRatio, targetBwd)
-            motor.minBackwardGearRatioOrigin = base.minBackwardGearRatio * scale
-            motor.maxBackwardGearRatioOrigin = base.maxBackwardGearRatio
-        elseif base.backwardGearRatios ~= nil then
-            local scale = scaleFor(fastestGearboxRatio(base.backwardGearRatios, motor.gearGroups), targetBwd)
-            for i, ratio in ipairs(base.backwardGearRatios) do
-                motor.backwardGears[i].ratio = ratio * scale
-            end
-        end
-    end
-
-    -- ---- speed limits ----
-    motor.maxForwardSpeedOrigin = targetFwd
-    if targetBwd ~= nil then
-        motor.maxBackwardSpeedOrigin = targetBwd
-    end
-    -- Copies the Origin values into the live ones, respecting the direction
-    -- the vehicle is currently set to drive in.
-    motor:setTransmissionDirection(motor.transmissionDirection or 1)
-
-    -- The clutch slips until the wheels reach a speed worked out from minRpm
-    -- and the gear ratios (VehicleMotor.lua:103-122); recompute it for the new gears.
-    local slipSpeed = 0
-    for _, gears in ipairs({ motor.forwardGears, motor.backwardGears }) do
-        for _, gear in ipairs(gears or {}) do
-            if gear.ratio ~= nil and gear.ratio > 0 then
-                slipSpeed = math.max(slipSpeed, base.minRpm / gear.ratio * math.pi / 30)
-            end
-        end
-    end
-    motor.maxClutchSpeedDifference = slipSpeed
-
-    -- ---- cruise control ----
-    local drivable = vehicle.spec_drivable
-    if drivable ~= nil and drivable.cruiseControl ~= nil and base.ccMaxSpeed ~= nil then
-        local cc = drivable.cruiseControl
-        local reverseAchieved = 1
-        if targetBwd ~= nil then
-            reverseAchieved = targetBwd / base.maxBackwardSpeed
-        end
-        -- Both travel the network as a single byte, so never above 255 km/h.
-        cc.maxSpeed = math.min(255, math.max(1, MathUtil.round(base.ccMaxSpeed * achieved)))
-        if base.ccMaxSpeedReverse ~= nil then
-            cc.maxSpeedReverse = math.min(255, math.max(1, MathUtil.round(base.ccMaxSpeedReverse * reverseAchieved)))
-        end
-
-        -- Drivable already restored the saved cruise speeds, but clamped them to
-        -- the STOCK limit. Read them again so a saved 70 km/h survives a reload;
-        -- a brand new vehicle starts at its new maximum, as a stock one would.
-        local speed, speedReverse = cc.maxSpeed, cc.maxSpeedReverse
-        if savegame ~= nil and savegame.xmlFile ~= nil then
-            speed = savegame.xmlFile:getValue(savegame.key .. ".drivable#cruiseControl", speed)
-            speedReverse = savegame.xmlFile:getValue(savegame.key .. ".drivable#cruiseControlReverse", speedReverse)
-        elseif isLive then
-            -- switched back on from the settings menu: keep the player's own setting
-            speed, speedReverse = cc.speed or speed, cc.speedReverse or speedReverse
-        end
-        vehicle:setCruiseControlMaxSpeed(speed, speedReverse)
-    end
-
     return achieved
 end
 
 
--- Puts the stock gearing, speed limits, brakes and cruise control back: the
--- reverse of applySpeed, for switching engine tuning off while playing
--- (0.9.6.0). Every value comes from what captureBase saved before we changed
--- anything.
-local function restoreSpeed(vehicle, motor, base)
-    if base.minForwardGearRatio ~= nil then
-        motor.minForwardGearRatioOrigin = base.minForwardGearRatio
-        motor.maxForwardGearRatioOrigin = base.maxForwardGearRatio
-    elseif base.forwardGearRatios ~= nil and motor.forwardGears ~= nil then
-        for i, ratio in ipairs(base.forwardGearRatios) do
-            if motor.forwardGears[i] ~= nil then
-                motor.forwardGears[i].ratio = ratio
-            end
-        end
-    end
-    if base.minBackwardGearRatio ~= nil then
-        motor.minBackwardGearRatioOrigin = base.minBackwardGearRatio
-        motor.maxBackwardGearRatioOrigin = base.maxBackwardGearRatio
-    elseif base.backwardGearRatios ~= nil and motor.backwardGears ~= nil then
-        for i, ratio in ipairs(base.backwardGearRatios) do
-            if motor.backwardGears[i] ~= nil then
-                motor.backwardGears[i].ratio = ratio
-            end
-        end
-    end
-
-    motor.maxForwardSpeedOrigin = base.maxForwardSpeed
-    if base.maxBackwardSpeed ~= nil then
-        motor.maxBackwardSpeedOrigin = base.maxBackwardSpeed
-    end
-    motor:setTransmissionDirection(motor.transmissionDirection or 1)
-
-    if base.maxClutchSpeedDifference ~= nil then
-        motor.maxClutchSpeedDifference = base.maxClutchSpeedDifference
-    end
+-- The way back, for switching engine tuning off while playing (0.9.6.0): stock
+-- gearing, speeds, brakes and cruise control limits.
+local function setStockSpeed(vehicle, motor, base)
+    setSide(motor, FORWARD, base.forward, base.forward.speed, 1)
+    setSide(motor, REVERSE, base.reverse, base.reverse.speed, 1)
+    useNewGearing(motor)
     motor.brakeForce = base.brakeForce
-
-    local drivable = vehicle.spec_drivable
-    if drivable ~= nil and drivable.cruiseControl ~= nil and base.ccMaxSpeed ~= nil then
-        local cc = drivable.cruiseControl
-        cc.maxSpeed = base.ccMaxSpeed
-        if base.ccMaxSpeedReverse ~= nil then
-            cc.maxSpeedReverse = base.ccMaxSpeedReverse
-        end
-        -- the player's own setting, cut down to the stock maximum
-        vehicle:setCruiseControlMaxSpeed(math.min(cc.speed or cc.maxSpeed, cc.maxSpeed),
-            math.min(cc.speedReverse or cc.maxSpeedReverse or cc.maxSpeed, cc.maxSpeedReverse or cc.maxSpeed))
+    if base.cruise ~= nil then
+        setCruiseLimits(vehicle, base.cruise.forward, base.cruise.reverse, true)
     end
 end
 
@@ -1362,9 +1324,12 @@ end
 
 -- The same tools for SoMolePreset.lua, so the Mole can live in its own file.
 DriveTune.tools = {
-    applyPower = applyPower,
-    applySpeed = applySpeed,
-    restoreSpeed = restoreSpeed,
+    setPower = setPower,
+    setTopSpeed = setTopSpeed,
+    setStockSpeed = setStockSpeed,
+    setCruiseLimits = setCruiseLimits,
+    cruiseLimit = cruiseLimit,
+    useNewGearing = useNewGearing,
     applyChassis = applyChassis,
     refreshGear = refreshGear,
     sendToGame = sendToGame,
@@ -1378,8 +1343,8 @@ DriveTune.tools = {
 -- only ever changes a vehicle that has a tune, exactly as before 0.9.6.0.
 -- Switched from the settings menu (isLive true) it rebuilds the engine from
 -- the stock values captured at load, either way: power and chassis are always
--- calculated from stock (applyPower / applyChassis), top speed has
--- restoreSpeed for the way back. Then the new engine is sent to physics,
+-- calculated from stock (setPower / applyChassis), top speed has
+-- setStockSpeed for the way back. Then the new engine is sent to physics,
 -- which otherwise only happens when a vehicle is added to the world
 -- (Motorized:updateMotorProperties, Motorized.lua:2038-2043).
 --
@@ -1388,7 +1353,7 @@ DriveTune.tools = {
 -- never runs the driving code that holds the parking brake, so a physically
 -- tuned engine (+400% and up) rolled it across the shop floor (Surfin,
 -- 2026-10-23). In the shop we work the numbers out but change nothing.
-local function applyTuneParts(vehicle, isOn, savegame, isLive)
+local function applyTuneParts(vehicle, isOn, isLive)
     local spec = DriveTune.getSpec(vehicle)
     if spec == nil or spec.base == nil or spec.tune == nil then
         return
@@ -1403,29 +1368,29 @@ local function applyTuneParts(vehicle, isOn, savegame, isLive)
     end
 
     -- A Mole replaces our power, top speed and chassis rows (SoMolePreset.lua).
-    if SoMole ~= nil and SoMole.applyTune(vehicle, spec, motor, isOn, savegame, isLive) then
+    if SoMole ~= nil and SoMole.applyTune(vehicle, spec, motor, isOn, isLive) then
         return
     end
 
     -- ---- engine power ----
     local powerFactor = isOn and tune.powerFactor or 1
     if not isShopPreview and motor ~= nil and (powerFactor ~= 1 or (isLive and (spec.powerFactor or 1) ~= 1)) then
-        applyPower(motor, base, powerFactor)
+        setPower(motor, base, powerFactor)
     end
     spec.powerFactor = powerFactor
 
     -- ---- top speed ----
     local wasFaster = (spec.speedFactor or 1) > 1
     local speedFactor = 1
-    if isOn and tune.speedFactor > 1 and base.maxForwardSpeed ~= nil and base.maxForwardSpeed > 0 then
+    if isOn and tune.speedFactor > 1 and base.forward.speed ~= nil and base.forward.speed > 0 then
         if isShopPreview then
             local _, achieved = speedTarget(base, tune.speedFactor)
             speedFactor = achieved > 1.0001 and achieved or 1
         elseif motor ~= nil then
-            speedFactor = applySpeed(vehicle, motor, base, tune.speedFactor, savegame, isLive)
+            speedFactor = setTopSpeed(vehicle, motor, base, tune.speedFactor, isLive)
         end
     elseif isLive and wasFaster and not isShopPreview and motor ~= nil then
-        restoreSpeed(vehicle, motor, base)
+        setStockSpeed(vehicle, motor, base)
     end
     spec.speedFactor = speedFactor
 
@@ -1434,7 +1399,7 @@ local function applyTuneParts(vehicle, isOn, savegame, isLive)
     -- takes away neither grip nor brakes. For a speed chosen by hand it is
     -- simply the speed reached.
     local pushFactor = 1
-    if isOn and base.maxForwardSpeed ~= nil and base.maxForwardSpeed > 0 then
+    if isOn and base.forward.speed ~= nil and base.forward.speed > 0 then
         local _, achieved = speedTarget(base, tune.fullSpeedFactor or tune.speedFactor)
         pushFactor = achieved > 1.0001 and achieved or 1
     end
@@ -1476,8 +1441,8 @@ local function applyTuneParts(vehicle, isOn, savegame, isLive)
 end
 
 
-function DriveTune.applyTune(vehicle, isOn, savegame, isLive)
-    applyTuneParts(vehicle, isOn, savegame, isLive)
+function DriveTune.applyTune(vehicle, isOn, isLive)
+    applyTuneParts(vehicle, isOn, isLive)
     -- 0.9.15.0: the ballast follows the power just applied (Auto), on every
     -- path above (stock chassis, shop preview). Worked out from
     -- the stock values, so running it after applyChassis changes nothing twice.
@@ -1505,9 +1470,8 @@ function DriveTune:onPostLoad(savegame)
 
     local motor = self.spec_motorized ~= nil and self.spec_motorized.motor or nil
     if spec.base == nil then
-        spec.base = captureBase(motor)
+        spec.base = readStock(self, motor)
         if spec.base ~= nil then
-            captureCruiseControl(self, spec.base)
             captureChassis(self, spec.base)
         end
     end
@@ -1528,7 +1492,7 @@ function DriveTune:onPostLoad(savegame)
     local speedItem = DriveTuneConfig.getChosenItem(self, "dtSpeed")
     tune.speedMode = speedItem ~= nil and speedItem.saveId or "auto"
     if tune.speedMode == "auto" then
-        tune.speedFactor = DriveTuneMath.autoSpeedLimited(tune.powerFactor, base.maxForwardSpeed)
+        tune.speedFactor = DriveTuneMath.autoSpeedLimited(tune.powerFactor, base.forward.speed)
         tune.fullSpeedFactor = DriveTuneMath.autoSpeedFactor(tune.powerFactor)
     elseif speedItem ~= nil and speedItem.dtSpeedFactor ~= nil then
         -- a fixed percentage chosen in the shop: +10% ... +200%
@@ -1543,7 +1507,7 @@ function DriveTune:onPostLoad(savegame)
         or (SoMole ~= nil and SoMole.getPreset(self) ~= nil)
 
     local isOn = SoSettings == nil or SoSettings.isEngineOn()
-    DriveTune.applyTune(self, isOn, savegame, false)
+    DriveTune.applyTune(self, isOn, false)
     local speedMode, chassisMode = tune.speedMode, tune.chassisMode
     -- 0.9.15.0: the Ballast row's load line (real vehicles only)
     if SoWeight ~= nil and self.soWeightState ~= nil then
@@ -1571,14 +1535,14 @@ function DriveTune:onPostLoad(savegame)
         -- 0.9.15.7: says so when Auto was held at 60 mph, and the brakes used
         local limitText = ""
         if (spec.pushFactor or 1) > spec.speedFactor + 0.001 then
-            limitText = string.format(" LIMITED from %d", math.floor(g_i18n:getSpeed(base.maxForwardSpeed * spec.pushFactor * 3.6) + 0.5))
+            limitText = string.format(" LIMITED from %d", math.floor(g_i18n:getSpeed(base.forward.speed * spec.pushFactor * 3.6) + 0.5))
         end
         print(string.format("%s %s: power x%.2f = %d hp (stock %d) | speed %s x%.2f = %d %s%s (stock %d), top ratio %s | brakes x%.2f | chassis %s -> %s (%d front / %d rear wheels)",
             DriveTuneConfig.TAG, tostring(self.configFileName),
             spec.powerFactor, math.floor(stockHp * spec.powerFactor + 0.5), math.floor(stockHp + 0.5),
             speedMode, spec.speedFactor,
-            math.floor(g_i18n:getSpeed(base.maxForwardSpeed * spec.speedFactor * 3.6) + 0.5), unit, limitText,
-            math.floor(g_i18n:getSpeed(base.maxForwardSpeed * 3.6) + 0.5),
+            math.floor(g_i18n:getSpeed(base.forward.speed * spec.speedFactor * 3.6) + 0.5), unit, limitText,
+            math.floor(g_i18n:getSpeed(base.forward.speed * 3.6) + 0.5),
             tostring(motor.minForwardGearRatioOrigin and string.format("%.2f", motor.minForwardGearRatioOrigin) or "gearbox"),
             spec.pushFactor or 1,
             chassisMode, spec.chassisLevel, frontWheels, rearWheels))

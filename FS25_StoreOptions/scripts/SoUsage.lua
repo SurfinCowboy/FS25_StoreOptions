@@ -77,6 +77,13 @@ local function typeUsesMaterial(typeEntry)
     return has(Sprayer) or has(SowingMachine)
 end
 
+-- 0.9.16.0: does any of its types sow? Borrowed contract seeders get no Usage choice
+-- (SoContractApi.lua).
+local function typeSows(typeEntry)
+    return SowingMachine ~= nil and typeEntry.specializations ~= nil
+        and SpecializationUtil.hasSpecialization(SowingMachine, typeEntry.specializations)
+end
+
 function SoUsage.isEligible(xmlFile, customEnvironment)
     if SoWorkSpeed == nil or SoWorkSpeed.getTypeEntries == nil then
         return false
@@ -112,6 +119,10 @@ function SoUsageConfigItem.postLoad(xmlFile, baseKey, baseDir, customEnvironment
 
     local title = g_i18n:getText("SO_config_usage")
     local typeUse = SoWorkSpeed.readTypeUse(xmlFile, customEnvironment, typeUsesMaterial)
+    local sows = false
+    for _, typeEntry in ipairs(SoWorkSpeed.getTypeEntries(xmlFile, customEnvironment)) do
+        sows = sows or typeSows(typeEntry)
+    end
     for i, option in ipairs(SoUsage.OPTIONS) do
         local item = SoUsageConfigItem.new(configName)
         if option.factor == 1 then
@@ -127,6 +138,7 @@ function SoUsageConfigItem.postLoad(xmlFile, baseKey, baseDir, customEnvironment
         item.configKey = string.format("%s.%sConfiguration(%d)", baseKey, configName, i - 1)
         item.soFactor = option.factor
         item.soTypeUse = typeUse
+        item.soSows = sows
         table.insert(configurationItems, item)
         item:setIndex(#configurationItems)
     end

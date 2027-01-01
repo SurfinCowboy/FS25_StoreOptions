@@ -1,7 +1,7 @@
 -- =============================================================
 -- DriveTuneSettings.lua  -  optional per-player settings file
 -- =============================================================
--- Reads modSettings/FS25_StoreOptions/settings.xml if it exists. Nobody needs it:
+-- Reads modSettings/FS25_SCG_StoreOptions/settings.xml if it exists. Nobody needs it:
 -- without the file every setting stays at its default. The game gives each mod
 -- its own settings folder and only tells us where while our scripts load
 -- (g_currentModSettingsDirectory, mods.lua:929-930), so the path is worked out
@@ -11,6 +11,8 @@
 -- the zip name (mods.lua:930: g_modSettingsDirectory .. modName .. "/"), so an
 -- existing file still sits in modSettings/FS25_DriveTune/. We look in the new
 -- folder first and fall back to the old one.
+-- 2026-12-31 (0.9.16.1): FS25_StoreOptions became FS25_SCG_StoreOptions, so
+-- there are two old folders; the newest one with a file wins.
 --
 -- Example settings.xml:
 --   <driveTune>
@@ -30,19 +32,26 @@ DriveTuneSettings.DEFAULTS = {
 
 -- Remembered while our scripts load; nil if the game gave us no settings folder.
 DriveTuneSettings.newPath = g_currentModSettingsDirectory ~= nil and (g_currentModSettingsDirectory .. "settings.xml") or nil
-DriveTuneSettings.oldPath = g_modSettingsDirectory ~= nil and (g_modSettingsDirectory .. "FS25_DriveTune/settings.xml") or nil
+DriveTuneSettings.oldPaths = {}
+for _, oldName in ipairs({ "FS25_StoreOptions", "FS25_DriveTune" }) do
+    if g_modSettingsDirectory ~= nil then
+        table.insert(DriveTuneSettings.oldPaths, g_modSettingsDirectory .. oldName .. "/settings.xml")
+    end
+end
 DriveTuneSettings.path = DriveTuneSettings.newPath
 
 
 -- The file to read: the new folder if a file is there, else the old one if a
 -- file is there, else the new path (so "no settings file at ..." names it).
 function DriveTuneSettings.resolvePath()
-    local newPath, oldPath = DriveTuneSettings.newPath, DriveTuneSettings.oldPath
+    local newPath = DriveTuneSettings.newPath
     if newPath ~= nil and fileExists(newPath) then
         return newPath
     end
-    if oldPath ~= nil and fileExists(oldPath) then
-        return oldPath
+    for _, oldPath in ipairs(DriveTuneSettings.oldPaths) do
+        if fileExists(oldPath) then
+            return oldPath
+        end
     end
     return newPath
 end
@@ -76,8 +85,8 @@ function DriveTuneSettings.load()
     delete(xml)
 
     local note = ""
-    if path == DriveTuneSettings.oldPath then
-        note = " (old DriveTune folder; it can be moved to modSettings/" .. tostring(g_currentModName) .. "/)"
+    if path ~= DriveTuneSettings.newPath then
+        note = " (folder of an older name; it can be moved to modSettings/" .. tostring(g_currentModName) .. "/)"
     end
     return string.format("[DriveTune] settings loaded from %s (traction messages %s)%s",
         path, DriveTuneSettings.showTractionMessages and "ON" or "off", note)

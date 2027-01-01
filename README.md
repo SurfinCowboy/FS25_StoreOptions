@@ -1,12 +1,12 @@
 # Store Options for Farming Simulator 25
 
-By SCG Modding.
+By Surfin Cowboy Modding.
 
-## [⬇ Download here (FS25_StoreOptions.zip)](https://github.com/SurfinCowboy/FS25_StoreOptions/releases/latest/download/FS25_StoreOptions.zip)
+**This is a beta.** Some parts have had little testing. Back up your savegame first.
+
+## [⬇ Download here (FS25_SCG_StoreOptions.zip)](https://github.com/SurfinCowboy/FS25_StoreOptions/releases/latest/download/FS25_SCG_StoreOptions.zip)
 
 **Use only that link.** The green "Code" button and the "Source code" files on the release page do not work as a mod.
-
-The link starts working with the first public release, 1.0. Until then the mod is in testing.
 
 ## What it does
 
@@ -25,6 +25,8 @@ Store Options adds extra rows to the shop's configuration screen, for base game 
 - **Tool type**: turns a plow, cultivator or weeder into one of the others.
 - **Ballast and weights**: tuned tractors get heavier by themselves so the power reaches the ground. You can also type the weight yourself.
 
+**With our Flexible Contracts mod** (1.10.0.0 or newer) you can also set up the machines you borrow for a contract: capacity, crop tank, working width, working speed and usage.
+
 The options can be **free**, or cost a realistic price. The mod asks once in each savegame, and you can change it later.
 
 The full description of every row is in the game, on the mod's own page.
@@ -32,26 +34,28 @@ The full description of every row is in the game, on the mod's own page.
 ## How to install
 
 1. Back up your savegame.
-2. Download `FS25_StoreOptions.zip` with the link at the top.
+2. Download `FS25_SCG_StoreOptions.zip` with the link at the top.
 3. Put the zip in your mods folder. Do not unzip it. The folder is normally `Documents\My Games\FarmingSimulator2025\mods`.
-4. If you have the older `FS25_DriveTune.zip`, delete it. Your vehicles keep their settings.
-5. Start the game and tick Store Options in the mod list of your savegame.
+4. Start the game and tick Store Options in the mod list of your savegame.
+
+**Had a test version?** Its file was `FS25_StoreOptions.zip` (or `FS25_DriveTune.zip`). Delete it, and tick Store Options in the mod list **before** you load your save: the game does not do that by itself after a name change. Then your vehicles and settings stay as they were. Playing and saving without it can lose them.
 
 **To update:** replace the old zip with the new one, with the game closed.
 
 ## Settings
 
-Press ESC and open the **ModHub** page. Store Options has its own rows there. You can switch each part of the mod on or off, choose how heavy the cargo in enlarged tanks is, and choose Free or Paid. The settings are saved with each savegame.
+Press ESC, then **Settings**, **General**, and look for the Store Options rows. If you use the ModSettingsHub mod, look under its ModHub tab instead. You can switch each part of the mod on or off, choose how heavy the cargo in enlarged tanks is, and choose Free or Paid. The settings are saved with each savegame.
 
 ## Multiplayer
 
 - Every player and the server need **the exact same zip**. Download it from the same release.
 - Only the host or an admin can change the settings. Everyone gets them when they join.
-- Multiplayer is new. It has been tested on a dedicated server with one player, and not yet with several players at once.
+- It has been played on a dedicated server with several players.
 
 ## Good to know
 
 - Machines keep their stock look. A header set to 25 m still looks its normal size.
+- **Known problem:** a tractor with the FS22 Mole can roll over in a hard turn at speed. Slow down for turns, or pick the FS25 Mole.
 - Switching "Capacity & unloading" on or off reloads the vehicles you changed. The game pauses for a few seconds. Switching it off loses any cargo above a tank's stock size (the mod asks you first).
 - Don't switch capacity in the middle of a Courseplay job. The reload can lose the course assigned to the vehicle.
 - A very heavy load on a small, fast truck can still tip it over in a turn. Slow down, or leave its top speed at Stock.

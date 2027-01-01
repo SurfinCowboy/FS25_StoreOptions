@@ -38,6 +38,13 @@
 -- and since 0.9.15.17 the shop doesn't show them then (Surfin, 2026-12-20: "That way
 -- people don't get confused"). Their choices are kept and come back with Off.
 -- Paid mode (Surfin, 2026-12-20): costs what Beretta_HD's FS25 mod asks for its Mole engine.
+-- A preset may also carry (0.9.15.20, all optional; without them it works like a Mole):
+--   categories   the shop categories it is offered in, instead of all tractors
+--   price        its own price in Paid mode, instead of SoMole.PRICE
+--   rotInertia   its own flywheel, instead of the game's default
+--   ownWeightGain  extra weight as a share of the WHOLE tractor, instead of massFactor
+--   no cvt table = our gearing maths on every gearbox, and never slower than stock
+--   no frontGrip / rearGrip = the tyres keep their own grip
 -- =============================================================
 
 SoMole = {}
@@ -133,6 +140,17 @@ function SoMole.isChosen(storeItem, configurations)
 end
 
 
+-- Paid mode: what the preset chosen in these options costs (0 = Off).
+function SoMole.priceOf(storeItem, configurations)
+    if not SoMole.isChosen(storeItem, configurations) then
+        return 0
+    end
+    local item = storeItem.configurations[SoMole.NAME][configurations[SoMole.NAME]]
+    local preset = SoMole.PRESETS[item.soMolePreset]
+    return preset ~= nil and preset.price or SoMole.PRICE
+end
+
+
 -- The preset chosen on this vehicle, or nil (Off / no row).
 function SoMole.getPreset(vehicle)
     local configId = vehicle.configurations ~= nil and vehicle.configurations[SoMole.NAME] or nil
@@ -169,14 +187,18 @@ function SoMole.chassisFor(vehicle, base, preset)
     local massFactor = preset.massFactor
     info.mode = SoMole.weightMode
     if stock ~= nil and stock.defaultMass ~= nil and stock.defaultMass > 0 then
+        local others = 0   -- the other body parts (a pivoting front axle)
+        for i, component in ipairs(vehicle.components or {}) do
+            if i > 1 and component.defaultMass ~= nil then
+                others = others + component.defaultMass
+            end
+        end
+        if preset.ownWeightGain ~= nil then
+            -- a share of the whole tractor; the main body carries all of it
+            massFactor = 1 + preset.ownWeightGain * (stock.defaultMass + others) / stock.defaultMass
+        end
         if SoMole.weightMode == "fixed" then
             -- the whole vehicle's own weight (all body parts) becomes the Mole's
-            local others = 0
-            for i, component in ipairs(vehicle.components or {}) do
-                if i > 1 and component.defaultMass ~= nil then
-                    others = others + component.defaultMass
-                end
-            end
             local targetMain = preset.fixedMassKg / 1000 - others
             massFactor = math.max(0.2, targetMain / stock.defaultMass)
         end
@@ -285,81 +307,72 @@ local function transplantEngine(motor, base, preset)
     -- The clutch limit stays the tractor's own (the game's 5 for every vehicle,
     -- VehicleMotor.lua:77): Beretta_HD's Moles never raise it, so neither does the
     -- preset - otherwise it would pull harder than the Mole it copies. (Our
-    -- Engine power row does raise it; see applyPower.)
-    motor.maxClutchTorque = base.maxClutchTorque
+    -- Engine power row does raise it; see setPower.)
+    motor.maxClutchTorque = base.clutchTorque
     -- the game's own default flywheel (peak torque / 600) - the Moles set none
-    motor:setRotInertia(peakTorque / 600)
+    motor:setRotInertia(preset.rotInertia or peakTorque / 600)
     motor:setDampingRateScale(preset.dampingRateScale)
     return points, kw, powerRpm
 end
 
 
 -- Undoes transplantEngine's rpm range. The curve, flywheel and damping are put
--- back by applyPower, which always builds them from the captured stock values.
+-- back by setPower, which always works from the stock values.
 local function restoreEngineRange(motor, base)
     motor.minRpm = base.minRpm
     motor.maxRpm = base.maxRpm
-    motor.peakMotorPowerRotSpeed = (base.maxPowerRpm or 0) * math.pi / 30
+    motor.peakMotorPowerRotSpeed = base.powerRpm * math.pi / 30
 end
 
 
--- The clutch slips until the wheels reach a speed worked out from minRpm and
--- the gear ratios (VehicleMotor.lua:103-122); applySpeed does this when it
--- changes the gears, this covers the case where it doesn't.
-local function updateClutchSlipSpeed(motor, minRpm)
-    local slipSpeed = 0
-    for _, gears in ipairs({ motor.forwardGears, motor.backwardGears }) do
-        for _, gear in ipairs(gears or {}) do
-            if gear.ratio ~= nil and gear.ratio > 0 then
-                slipSpeed = math.max(slipSpeed, minRpm / gear.ratio * math.pi / 30)
-            end
-        end
+-- For a preset without a cvt table (so not the Moles) that is no faster than the tractor already is:
+-- the speeds stay the tractor's own. If the new engine revs lower than the old
+-- one, the same gears would now be slower, so every ratio shrinks by the same
+-- share and each gear keeps its road speed. setStockSpeed puts them back.
+local function keepSpeedAtLowerRpm(motor, base, preset)
+    if base.maxRpm <= preset.maxRpm then
+        return
     end
-    motor.maxClutchSpeedDifference = slipSpeed
+    local scale = preset.maxRpm / base.maxRpm
+    if base.forward.fastRatio ~= nil then
+        motor.minForwardGearRatioOrigin = base.forward.fastRatio * scale
+    end
+    if base.reverse.fastRatio ~= nil then
+        motor.minBackwardGearRatioOrigin = base.reverse.fastRatio * scale
+    end
+    for i, ratio in ipairs(base.forward.gears or {}) do
+        motor.forwardGears[i].ratio = ratio * scale
+    end
+    for i, ratio in ipairs(base.reverse.gears or {}) do
+        motor.backwardGears[i].ratio = ratio * scale
+    end
 end
 
 
 -- Applies a whole preset. Returns the kW and the top-speed factor reached.
-local function applyPreset(vehicle, spec, motor, base, preset, savegame, isLive)
+local function applyPreset(vehicle, spec, motor, base, preset, isLive)
     local points, kw, powerRpm = transplantEngine(motor, base, preset)
 
     local achieved = 1
     local gearing
-    if base.minForwardGearRatio ~= nil and preset.cvt ~= nil then
+    if base.forward.fastRatio ~= nil and preset.cvt ~= nil then
         -- CVT: Beretta_HD's own ratio bands and top speeds, scaled only for the rear tyre size
         local scale, radius = SoMole.ratioScale(vehicle, base)
         spec.presetRatioScale, spec.presetRearRadius = scale, radius
         motor.minForwardGearRatioOrigin = preset.cvt.minForward * scale
         motor.maxForwardGearRatioOrigin = preset.cvt.maxForward * scale
-        if base.minBackwardGearRatio ~= nil then
+        if base.reverse.fastRatio ~= nil then
             motor.minBackwardGearRatioOrigin = preset.cvt.minBackward * scale
             motor.maxBackwardGearRatioOrigin = preset.cvt.maxBackward * scale
         end
         local forward = math.min(preset.topSpeedKmh / 3.6, DriveTuneMath.MAX_SPEED_MS)
         local backward = math.min(preset.reverseKmh / 3.6, DriveTuneMath.MAX_SPEED_MS)
         motor.maxForwardSpeedOrigin = forward
-        if base.maxBackwardSpeed ~= nil then
-            motor.maxBackwardSpeedOrigin = backward
-        end
-        motor:setTransmissionDirection(motor.transmissionDirection or 1)
-        achieved = forward / base.maxForwardSpeed
-        updateClutchSlipSpeed(motor, preset.minRpm)
-
-        -- cruise control follows, the way applySpeed does it
-        local drivable = vehicle.spec_drivable
-        if drivable ~= nil and drivable.cruiseControl ~= nil then
-            local cc = drivable.cruiseControl
-            cc.maxSpeed = math.min(255, math.max(1, MathUtil.round(forward * 3.6)))
-            cc.maxSpeedReverse = math.min(255, math.max(1, MathUtil.round(backward * 3.6)))
-            local speed, speedReverse = cc.maxSpeed, cc.maxSpeedReverse
-            if savegame ~= nil and savegame.xmlFile ~= nil then
-                speed = savegame.xmlFile:getValue(savegame.key .. ".drivable#cruiseControl", speed)
-                speedReverse = savegame.xmlFile:getValue(savegame.key .. ".drivable#cruiseControlReverse", speedReverse)
-            elseif isLive then
-                speed, speedReverse = cc.speed or speed, cc.speedReverse or speedReverse
-            end
-            vehicle:setCruiseControlMaxSpeed(math.min(speed, cc.maxSpeed), math.min(speedReverse, cc.maxSpeedReverse))
-        end
+        motor.maxBackwardSpeedOrigin = backward
+        DriveTune.tools.useNewGearing(motor)
+        achieved = forward / base.forward.speed
+        -- cruise control follows, the way setTopSpeed does it
+        DriveTune.tools.setCruiseLimits(vehicle, DriveTune.tools.cruiseLimit(forward * 3.6), DriveTune.tools.cruiseLimit(backward * 3.6), isLive)
         gearing = string.format("CVT Beretta_HD's ratios x%.2f%s, reverse %d km/h", scale,
             radius ~= nil and string.format(" (rear tyre %.2f m)", radius) or " (Fendt 1000)", math.floor(backward * 3.6 + 0.5))
     else
@@ -370,19 +383,23 @@ local function applyPreset(vehicle, spec, motor, base, preset, savegame, isLive)
             presetBase[key] = value
         end
         presetBase.minRpm, presetBase.maxRpm = preset.minRpm, preset.maxRpm
-        presetBase.maxTorqueRpm = DriveTuneMath.maxTorqueRpm(points)
-        presetBase.maxPowerRpm = powerRpm
-        local speedFactor = (preset.topSpeedKmh / 3.6) / base.maxForwardSpeed
+        presetBase.torqueRpm = DriveTuneMath.maxTorqueRpm(points)
+        presetBase.powerRpm = powerRpm
+        local speedFactor = (preset.topSpeedKmh / 3.6) / base.forward.speed
         if speedFactor > 1.0001 then
-            achieved = DriveTune.tools.applySpeed(vehicle, motor, presetBase, speedFactor, savegame, isLive)
+            achieved = DriveTune.tools.setTopSpeed(vehicle, motor, presetBase, speedFactor, isLive)
         end
         if achieved <= 1.0001 then
-            updateClutchSlipSpeed(motor, preset.minRpm)
+            if preset.cvt == nil then
+                achieved = 1
+                keepSpeedAtLowerRpm(motor, base, preset)
+            end
+            DriveTune.tools.useNewGearing(motor)
         end
         gearing = "gearbox: our gearing maths for the new rpm range (approximate)"
     end
     spec.presetGearing = gearing
-    -- brakes as Beretta_HD set them (after applySpeed, which scales them by speed)
+    -- brakes as Beretta_HD set them (nothing else has touched them by now)
     motor.brakeForce = base.brakeForce * preset.brakeFactor
 
     local chassis, info = SoMole.chassisFor(vehicle, base, preset)
@@ -408,7 +425,7 @@ local function logPreset(vehicle, spec, preset, kw, achieved)
         math.floor(DriveTuneMath.kwToHp(kw) + 0.5), math.floor(DriveTuneMath.kwToHp(base.peakMotorPower) + 0.5),
         motor ~= nil and math.floor(motor.minRpm) or 0, motor ~= nil and math.floor(motor.maxRpm) or 0,
         motor ~= nil and motor.maxClutchTorque or 0,
-        math.floor(base.maxForwardSpeed * achieved * 3.6 + 0.5), math.floor(base.maxForwardSpeed * 3.6 + 0.5), achieved,
+        math.floor(base.forward.speed * achieved * 3.6 + 0.5), math.floor(base.forward.speed * 3.6 + 0.5), achieved,
         tostring(spec.presetGearing),
         preset.brakeFactor, tostring(info.mode), info.massBefore or 0, info.massAfter or 0,
         info.comDrop or preset.comDrop, info.comBack or 0, info.comClamped and " (held ahead of the rear axle)" or "",
@@ -428,8 +445,8 @@ local function removePreset(vehicle, spec, motor, base)
     spec.presetInfo = nil
     if motor ~= nil then
         restoreEngineRange(motor, base)
-        DriveTune.tools.applyPower(motor, base, 1)
-        DriveTune.tools.restoreSpeed(vehicle, motor, base)
+        DriveTune.tools.setPower(motor, base, 1)
+        DriveTune.tools.setStockSpeed(vehicle, motor, base)
     end
     DriveTune.tools.applyChassis(vehicle, base, DriveTune.CHASSIS.stock)
     spec.powerFactor, spec.speedFactor, spec.pushFactor = 1, 1, 1
@@ -440,7 +457,7 @@ end
 -- Called by DriveTune's applyTuneParts for every vehicle with an engine, before
 -- it does anything itself. True = a Mole is on and everything is done; false =
 -- carry on with the normal rows.
-function SoMole.applyTune(vehicle, spec, motor, isOn, savegame, isLive)
+function SoMole.applyTune(vehicle, spec, motor, isOn, isLive)
     local base = spec.base
     local isShopPreview = vehicle.propertyState == VehiclePropertyState.SHOP_CONFIG
     local preset = isOn and SoMole.getPreset(vehicle) or nil
@@ -458,12 +475,15 @@ function SoMole.applyTune(vehicle, spec, motor, isOn, savegame, isLive)
         -- powerFactor / speedFactor for the info panel): the preset's.
         local kw = DriveTuneMath.peakPower(presetPoints(preset))
         spec.powerFactor = base.peakMotorPower > 0 and kw / base.peakMotorPower or 1
-        spec.speedFactor = (base.maxForwardSpeed ~= nil and base.maxForwardSpeed > 0)
-            and math.min(preset.topSpeedKmh / 3.6, DriveTuneMath.MAX_SPEED_MS) / base.maxForwardSpeed or 1
+        spec.speedFactor = base.forward.speed > 0
+            and math.min(preset.topSpeedKmh / 3.6, DriveTuneMath.MAX_SPEED_MS) / base.forward.speed or 1
+        if preset.cvt == nil then
+            spec.speedFactor = math.max(1, spec.speedFactor)   -- never slower than stock (keepSpeedAtLowerRpm)
+        end
         return true
     end
 
-    local kw, achieved = applyPreset(vehicle, spec, motor, base, preset, savegame, isLive)
+    local kw, achieved = applyPreset(vehicle, spec, motor, base, preset, isLive)
     spec.powerFactor = base.peakMotorPower > 0 and kw / base.peakMotorPower or 1
     spec.speedFactor = achieved
     logPreset(vehicle, spec, preset, kw, achieved)
@@ -547,12 +567,13 @@ local function isRealMole(storeItem, customEnvironment)
 end
 
 
-local function isOfferedOn(storeItem)
+local function isOfferedOn(storeItem, categories)
     if SoMole.ALL_MOTOR_VEHICLES then
         return true
     end
+    categories = categories or SoMole.TRACTOR_CATEGORIES
     for _, name in ipairs(storeItem ~= nil and storeItem.categoryNames or {}) do
-        if SoMole.TRACTOR_CATEGORIES[string.upper(name)] then
+        if categories[string.upper(name)] then
             return true
         end
     end
@@ -570,7 +591,9 @@ function SoMoleConfigItem.postLoad(xmlFile, baseKey, baseDir, customEnvironment,
 
     local options = { { saveId = "off", name = "Off", isDefault = true } }
     for _, key in ipairs(SoMole.ORDER) do
-        table.insert(options, { saveId = key, name = SoMole.PRESETS[key].text, preset = key })
+        if isOfferedOn(storeItem, SoMole.PRESETS[key].categories) then
+            table.insert(options, { saveId = key, name = SoMole.PRESETS[key].text, preset = key })
+        end
     end
     for i, option in ipairs(options) do
         local item = SoMoleConfigItem.new(configName)

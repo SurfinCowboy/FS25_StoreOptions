@@ -1,9 +1,26 @@
 # Changelog
 
-Newest first. All 0.9 versions are test versions. The first public release will be 1.0.0.0.
+Newest first. The 0.9 versions are beta versions.
+
+## 0.9.16.2 (2027-01-01)
+- The engine, top speed and cruise control code is rewritten on the game's own functions. Every number stays the same as before.
+- Author is now Surfin Cowboy Modding.
+
+## 0.9.16.1 (2026-12-31)
+- First public beta.
+- The file is now called `FS25_SCG_StoreOptions.zip`. Delete the old `FS25_StoreOptions.zip`, and tick Store Options in the mod list before you load your save.
+- A message warns you when the old file is still switched on too.
+- The texts now say where the settings are in the game.
+
+## 0.9.16.0 (2026-12-25)
+- Works with Flexible Contracts 1.10.0.0: set up capacity, crop tank, working width, working speed and usage on the machines a contract lends you.
+- Fixed: switching "Capacity & unloading" during a contract made the contract lose its borrowed machines.
+
+## 0.9.15.19 (2026-12-22)
+- Forage wagons bought with the additive option get a "Capacity - Additive" row.
 
 ## 0.9.15.18 (2026-12-20)
-- Author is now SCG Modding. Beretta_HD, who made the Fendt Mole mods, is named in the credits.
+- Beretta_HD, who made the Fendt Mole mods, is named in the credits.
 
 ## 0.9.15.17 (2026-12-20)
 - In Paid mode the Mole costs $38,900.

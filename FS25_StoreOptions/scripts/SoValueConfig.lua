@@ -256,6 +256,55 @@ function SoValueConfig.readBalerTanks(xmlFile)
 end
 
 
+-- FORAGE WAGONS (0.9.15.19, Surfin 2026-12-22): the additive tank gets its own
+-- "Capacity - Additive" row NEXT TO Custom capacity, so a whole 5,000 l additive
+-- pallet fits. A wagon names it in <forageWagon><additives fillUnitIndex>
+-- (ForageWagon.lua 1.26 :65). Base game: fill unit 2, SILAGE_ADDITIVE, 10 l, only
+-- in the "Yes" tank setup of six of the seven wagons, always hidden in the shop
+-- (showInShop="false"), which is why Custom capacity leaves it out.
+-- It is kept APART from the cargo tanks (item.soOwnTank, not soStockByConfig /
+-- soCargoUnitsByConfig): the wagon's own liters, price and unloading speed never
+-- see it, and it never follows Custom capacity (getTankFactor below).
+-- A mod wagon that shows the tank in the shop has it in Custom capacity already
+-- and keeps that. Returns { unit, role, stockByConfig } or nil.
+function SoValueConfig.readWagonAdditive(xmlFile, cargoUnitsByConfig)
+    local handle = xmlFile.handle
+    if handle == nil or not hasXMLProperty(handle, "vehicle.forageWagon") or hasXMLProperty(handle, "vehicle.baler") then
+        return nil
+    end
+    local unit = getXMLInt(handle, "vehicle.forageWagon.additives#fillUnitIndex")
+    if unit == nil or unit < 1 or unit == (getXMLInt(handle, "vehicle.forageWagon#fillUnitIndex") or 1) then
+        return nil
+    end
+    for _, cargo in pairs(cargoUnitsByConfig or {}) do
+        if cargo[unit] then
+            return nil
+        end
+    end
+    local stockByConfig, any = {}, false
+    local c = 0
+    while true do
+        local configKey = string.format("vehicle.fillUnit.fillUnitConfigurations.fillUnitConfiguration(%d)", c)
+        if not xmlFile:hasProperty(configKey) then
+            break
+        end
+        local capacity = xmlFile:getValue(string.format("%s.fillUnits.fillUnit(%d)#capacity", configKey, unit - 1))
+        local usable = capacity ~= nil and capacity > 0 and capacity ~= math.huge
+        stockByConfig[c + 1] = usable and capacity or 0   -- 0: this tank setup has no additive tank
+        any = any or usable
+        c = c + 1
+    end
+    return any and { unit = unit, role = "additive", stockByConfig = stockByConfig } or nil
+end
+
+
+-- The stock liters of that tank in tank setup `configIndex`; 0 without one.
+function SoValueConfig.ownTankStock(item, configIndex)
+    local own = item ~= nil and item.soOwnTank or nil
+    return own ~= nil and own.stockByConfig[configIndex or 1] or 0
+end
+
+
 -- 0.9.11.2 (Surfin, 2026-11-15): a harvester whose own crop tank is hidden in the
 -- shop but unloads through a pipe - the Beans & Alpacas CASE IH Austoft 9900
 -- and John Deere CH950 (1,200 l sugarcane, showInShop="false"). Their crop tank
@@ -699,6 +748,7 @@ function SoValueConfigItem.postLoad(xmlFile, baseKey, baseDir, customEnvironment
         item.soSplit = balerSplit
         item.soIsBaler = true
     end
+    item.soOwnTank = SoValueConfig.readWagonAdditive(xmlFile, cargoUnitsByConfig)   -- 0.9.15.19: forage wagons
     -- A shop stand-in ("buy 1-8 bags") spawns the real item; whether that one
     -- comes full is looked up later (MultipleItemPurchase.lua:183-206).
     local spawnFilename = xmlFile:getValue("vehicle.multipleItemPurchase#filename")
@@ -828,9 +878,11 @@ function SoValueConfigItem:hasDataChanged(configurationData1, configurationData2
     for unit in pairs(b.units or {}) do
         seen[unit] = true
     end
+    local ownUnit = self.soOwnTank ~= nil and self.soOwnTank.unit or nil
     for unit in pairs(seen) do
-        local fa = (a.units ~= nil and a.units[unit]) or a.factor or 1
-        local fb = (b.units ~= nil and b.units[unit]) or b.factor or 1
+        -- a wagon's additive tank without a size of its own is stock (0.9.15.19)
+        local fa = (a.units ~= nil and a.units[unit]) or (unit ~= ownUnit and a.factor) or 1
+        local fb = (b.units ~= nil and b.units[unit]) or (unit ~= ownUnit and b.factor) or 1
         if math.abs(fa - fb) > 0.0001 then
             return true
         end
@@ -941,6 +993,18 @@ function SoValueConfig.getUnitFactor(configurations, configurationData, unitInde
         return data.units[unitIndex]
     end
     return data.factor or 1
+end
+
+
+-- The same for a tank of this store item's Custom capacity option (0.9.15.19). A
+-- forage wagon's additive tank follows only its OWN size, never the vehicle's: a
+-- wagon saved with a x3 crop tank must not get a x3 additive tank with it.
+function SoValueConfig.getTankFactor(item, configurations, configurationData, unitIndex)
+    if item ~= nil and item.soOwnTank ~= nil and item.soOwnTank.unit == unitIndex then
+        local data = SoValueConfig.getCapacityData(configurations, configurationData)
+        return data ~= nil and data.units ~= nil and data.units[unitIndex] or 1
+    end
+    return SoValueConfig.getUnitFactor(configurations, configurationData, unitIndex)
 end
 
 
@@ -1137,11 +1201,6 @@ function SoValueConfig.setShopData(screen, configName, data)
 end
 
 
-local function setShopValue(screen, configName, value)
-    SoValueConfig.setShopData(screen, configName, { factor = value })
-end
-
-
 local function shopCapacityFactor(screen)
     return SoValueConfig.getFactorFrom(screen.configurations, screen.configurationData, SoValueConfig.CAPACITY)
 end
@@ -1181,7 +1240,15 @@ end
 -- Contents of something sold full (0.9.4.0) plus, in Paid mode, the bigger
 -- tank itself (0.9.9.0, SoPricing.lua).
 function CAPACITY_KIND.priceExtra(screen)
-    return (screen.soContentsExtra or 0) + (screen.soCapacityCharge or 0)
+    local charge = screen.soCapacityCharge or 0
+    -- a forage wagon's additive tank shows its share on its own row (0.9.15.19)
+    local items = screen.storeItem ~= nil and screen.storeItem.configurations ~= nil
+        and screen.storeItem.configurations[SoValueConfig.CAPACITY] or nil
+    local own = items ~= nil and items[1] ~= nil and items[1].soOwnTank or nil
+    if own ~= nil and screen.soCapacityShares ~= nil then
+        charge = charge - (screen.soCapacityShares[own.unit] or 0)
+    end
+    return (screen.soContentsExtra or 0) + charge
 end
 
 function CAPACITY_KIND.isOn()
@@ -1579,6 +1646,9 @@ end
 
 local function shopUnitStock(screen, item, unit)
     local index = SoValueConfig.shopFillUnitIndex(screen)
+    if item.soOwnTank ~= nil and item.soOwnTank.unit == unit then
+        return SoValueConfig.ownTankStock(item, index)   -- a forage wagon's additive tank (0.9.15.19)
+    end
     local stocks = item.soUnitStockByConfig ~= nil and (item.soUnitStockByConfig[index] or item.soUnitStockByConfig[1]) or nil
     return stocks ~= nil and stocks[unit] or 0
 end
@@ -1589,6 +1659,9 @@ local function tankUnit(item, role)
         if tank.role == role then
             return tank.unit
         end
+    end
+    if item.soOwnTank ~= nil and item.soOwnTank.role == role then
+        return item.soOwnTank.unit
     end
     return nil
 end
@@ -1606,7 +1679,7 @@ local function makeTankKind(role, titleKey, fallbackTitle)
     -- Capacity - Fert row go away when switching to no fert?").
     function kind.hasRow(item, screen)
         local unit = tankUnit(item, role)
-        if item.soSplit == nil or item.soUnitStockByConfig == nil or unit == nil then
+        if item.soUnitStockByConfig == nil or unit == nil then
             return false
         end
         return screen == nil or shopUnitStock(screen, item, unit) > 0
@@ -1622,7 +1695,7 @@ local function makeTankKind(role, titleKey, fallbackTitle)
     local function stockAndFactor(screen, row)
         local unit = tankUnit(row.item, role)
         return unit, shopUnitStock(screen, row.item, unit),
-            SoValueConfig.getUnitFactor(screen.configurations, screen.configurationData, unit)
+            SoValueConfig.getTankFactor(row.item, screen.configurations, screen.configurationData, unit)
     end
 
     function kind.rowText(screen, row)
@@ -1684,6 +1757,7 @@ SoValueConfig.TANK_KINDS = {
     makeTankKind("seeds", "SO_config_capacitySeeds", "Capacity - Seeds"),
     makeTankKind("fertilizer", "SO_config_capacityFertilizer", "Capacity - Fertilizer"),
     -- balers (0.9.9.6): the bunker (Goeweil VarioMaster) above the additive tank
+    -- (forage wagons, 0.9.15.19: the additive row under their Custom capacity)
     makeTankKind("bunker", "SO_config_capacityBunker", "Capacity - Bunker"),
     makeTankKind("additive", "SO_config_capacityAdditive", "Capacity - Additive"),
 }
@@ -1714,7 +1788,16 @@ function SoValueConfig.checkTankRows(screen)
     end
     -- seeders: a row per tank; everything else (0.9.9.5): the one Custom
     -- capacity row, which also comes and goes with the tank setup now
-    local kinds = item.soSplit ~= nil and SoValueConfig.TANK_KINDS or { CAPACITY_KIND }
+    -- (a forage wagon has both: Custom capacity and its additive tank, 0.9.15.19)
+    local kinds = {}
+    if item.soSplit == nil then
+        table.insert(kinds, CAPACITY_KIND)
+    end
+    if item.soSplit ~= nil or item.soOwnTank ~= nil then
+        for _, kind in ipairs(SoValueConfig.TANK_KINDS) do
+            table.insert(kinds, kind)
+        end
+    end
     local changed = false
     for _, kind in ipairs(kinds) do
         if (kind.hasRow(item, screen) == true) ~= (present[kind.id or kind.configName] == true) then
@@ -1942,7 +2025,11 @@ function CAPACITY_KIND.apply(screen, row, text)
     end
 
     local clamped, wasClamped = SoValueConfig.clampFactor(factor, stock)
-    setShopValue(screen, SoValueConfig.CAPACITY, clamped)
+    -- Typing here leaves a forage wagon's additive tank at its own size (0.9.15.19).
+    local own = row.item.soOwnTank
+    local ownFactor = own ~= nil and SoValueConfig.getTankFactor(row.item, screen.configurations, screen.configurationData, own.unit) or 1
+    SoValueConfig.setShopData(screen, SoValueConfig.CAPACITY,
+        { factor = clamped, units = not isStock(ownFactor) and { [own.unit] = ownFactor } or nil })
     SoValueConfig.refreshShop(screen)
 
     print(string.format("%s shop: capacity typed '%s' -> %s", SoValueConfig.TAG, tostring(text), SoValueConfig.formatFactor(clamped)))

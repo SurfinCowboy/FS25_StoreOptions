@@ -230,13 +230,18 @@ end
 -- and the mode-switch sizes (0.9.13.2), so both follow the same rules.
 local function capacityFactorOf(vehicle, index)
     -- this tank's own size (a seeder's seed / fertilizer rows, 0.9.8.4), else the vehicle's factor
-    local factor = SoValueConfig.getUnitFactor(vehicle.configurations, vehicle.configurationData, index)
+    -- (a forage wagon's additive tank: only its own size, 0.9.15.19)
+    local item = SoValueConfig.getCapacityItem(vehicle.configFileName)
+    local factor = SoValueConfig.getTankFactor(item, vehicle.configurations, vehicle.configurationData, index)
     if math.abs(factor - 1) < 0.0001 or not isModuleOn() then
         return nil
     end
     -- 0.9.11.0: only where the old capacity mod's own row is on this vehicle
     if SoValueConfig.vehicleHasOldRow(vehicle, SoValueConfig.OLD_CAPACITY_ROW) then
         return nil
+    end
+    if item ~= nil and item.soOwnTank ~= nil and item.soOwnTank.unit == index then
+        return factor   -- not in the cargo set on purpose (SoValueConfig.readWagonAdditive)
     end
     local cargo = cargoUnitsOf(vehicle)
     if cargo == nil or not cargo[index] then
@@ -944,7 +949,8 @@ function StoreOptions:consoleCapacityInfo()
             table.insert(lines, string.format("  %s%s", vehicle:getFullName(), note))
             for index, entry in ipairs(spec.fillUnits) do
                 local getter = vehicle.getFillUnitCapacity ~= nil and vehicle:getFillUnitCapacity(index) or nil
-                local factor = SoValueConfig.getUnitFactor(vehicle.configurations, vehicle.configurationData, index)
+                local factor = SoValueConfig.getTankFactor(SoValueConfig.getCapacityItem(vehicle.configFileName),
+                    vehicle.configurations, vehicle.configurationData, index)
                 table.insert(lines, string.format("    unit %d [%s]: level %s | capacity %s, getFillUnitCapacity %s, display %s | stock %s, choice %s, set by us %s",
                     index, fillTypeNames(entry), liters(entry.fillLevel), liters(entry.capacity), liters(getter),
                     liters(entry.capacityToDisplay), liters(entry.soStockCapacity), SoValueConfig.formatFactor(factor),

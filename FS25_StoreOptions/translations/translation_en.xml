@@ -51,7 +51,8 @@
         <e k="SO_pricing_free"          v="Free"/>
         <e k="SO_pricing_paid"          v="Paid"/>
         <e k="SO_ask_pricing_title"     v="Store Options"/>
-        <e k="SO_ask_pricing"           v="Should the Store Options shop rows cost money?&#10;&#10;Free: every option is free.&#10;Paid: engine power, the Mole, bigger tanks, working width and heavier hang-on weights cost a realistic price. Upgrades already on your vehicles are never charged.&#10;&#10;You can change this any time in ESC &gt; ModHub."/>
+        <e k="SO_old_copy"              v="Store Options is switched on twice: %s.zip is its old file.&#10;&#10;Quit without saving, delete %s.zip from your mods folder, then load this save again."/>
+        <e k="SO_ask_pricing"           v="Should the Store Options shop rows cost money?&#10;&#10;Free: every option is free.&#10;Paid: engine power, the Mole, bigger tanks, working width and heavier hang-on weights cost a realistic price. Upgrades already on your vehicles are never charged.&#10;&#10;You can change this any time in ESC, Settings, General (or under ModHub, if you use ModSettingsHub)."/>
         <e k="SO_warn_title"            v="Store Options"/>
         <e k="SO_warn_engine"           v="%d vehicle(s) have engine tuning. Switching it off puts them back to stock power, speed and chassis right away. Their choices are kept for when you switch it back on."/>
         <e k="SO_warn_capacity"         v="%d vehicle(s) have a custom capacity or unloading speed. Switching it off reloads them at stock size as you go back to the game, and any cargo above a tank's stock size is LOST. Their choices are kept for when you switch it back on."/>

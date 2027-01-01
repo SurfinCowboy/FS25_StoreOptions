@@ -1,7 +1,7 @@
 ﻿<?xml version="1.0" encoding="utf-8" standalone="no"?>
 <modDesc descVersion="113">
-    <author>SCG Modding</author>
-    <version>0.9.15.18</version>
+    <author>Surfin Cowboy Modding</author>
+    <version>0.9.16.2</version>
     <iconFilename>icon_StoreOptions.dds</iconFilename>
 
     <title>
@@ -9,13 +9,11 @@
     </title>
 
     <description>
-        <en><![CDATA[BETA - multiplayer support is new (see MULTIPLAYER below).
-
-NEW IN 0.9.15.0 - BALLAST & WEIGHTS: tuned tractors get heavier by themselves (Ballast = Auto), so the extra power reaches the ground instead of spinning the wheels. This includes tractors already in your save: a tractor with a power tune gains its Auto ballast as soon as you load. Type 0 in its Ballast row to keep it at its stock weight, or switch Ballast & weights off in the settings.
+        <en><![CDATA[BETA: the mod is still being worked on, so back up your savegame first.
 
 Extra rows in the shop's configuration screen, for base game and mod vehicles alike. Pick them when you buy a machine, or change them later in the workshop. Free or Paid: you choose (see PRICES below).
 
-FORMERLY DRIVETUNE: delete FS25_DriveTune.zip from your mods folder before using this one. Your vehicles keep their settings.
+UPDATING FROM A TEST VERSION: the file is now called FS25_SCG_StoreOptions.zip. Delete the old FS25_StoreOptions.zip (and FS25_DriveTune.zip, if you still have it) from your mods folder, and tick Store Options in the mod list BEFORE you load your save: the game does not do that by itself after a name change. Then your vehicles and settings stay as they were. Playing and saving without it can lose them.
 
 === ENGINE TUNING (every vehicle with an engine) ===
 
@@ -44,6 +42,8 @@ The cargo pile grows with the tank, so it only looks full when it is full. Saved
 Pallets and big bags can be enlarged too. One that comes filled from the shop (seed, fertilizer...) arrives full at its new size, and the extra contents are added to the price: a bag set to x35 costs 35 bags' worth. Empty ones cost nothing extra. Fuel, DEF, air and other supply tanks are left alone.
 
 BALERS keep their bale size. A baler with a silage or hay additive tank gets a Capacity - Additive row (type 5000 and one 5,000 l additive pallet fills it), and a baler with a bunker, like the Goeweil VARIO-Master, gets a Capacity - Bunker row. A bigger bunker still feeds the bale chamber at the stock speed.
+
+FORAGE WAGONS bought with the additive option get a Capacity - Additive row too, under Custom capacity. The additive tank keeps its stock size until you change its own row.
 
 With Adjustable Fill Level Advanced installed, vehicles that have its capacity row use that row and Custom capacity is left out on them, so tanks are never enlarged twice. Everything it doesn't cover (balers, pallets, big bags...) keeps Custom capacity.
 
@@ -79,13 +79,19 @@ WEIGHT (hang-on weights, base game and mods): type +500 to add to the weight, or
 
 The shop's weight figure follows the row. Weights are shown in t and kg.
 
-=== SETTINGS (ESC > ModHub, saved with each savegame) ===
+=== SETTINGS (saved with each savegame) ===
+
+Press ESC, then Settings, General, and look for the Store Options rows. If you use the ModSettingsHub mod, look under its ModHub tab instead.
 
 ENGINE TUNING, WORKING SPEED, WORKING WIDTH, USAGE, BALLAST & WEIGHTS and CAPACITY & UNLOADING On / Off: Off hides that part's shop rows and puts vehicles back to stock right away. Each vehicle's choice is kept, so switching back On restores it. Switching capacity reloads the changed vehicles as you return to the game; turning it off loses any cargo above a tank's stock size (you are asked first).
 
 CARGO WEIGHT for enlarged tanks: Real (full weight), Reduced (the bigger the tank, the less each liter weighs: a x4 tank full weighs 2 stock loads, x25 weighs 5) or None (default).
 
 OPTION PRICES: Free or Paid, asked once in each savegame and changeable here any time.
+
+=== FLEXIBLE CONTRACTS ===
+
+With our Flexible Contracts mod (1.10.0.0 or newer) you can also pick capacity, crop tank, working width, working speed and usage for the machines you borrow for a contract.
 
 === MULTIPLAYER ===
 
@@ -97,7 +103,7 @@ ENGINE POWER is priced by the horsepower you end up with. Up to the maker's bigg
 
 MOLE: $38,900, the price of the Mole engine in the Fendt Mole mod, instead of the engine power price.
 
-CAPACITY: up to the biggest factory tank, the vehicle's own tank price; beyond it, each time the tank doubles: trailers 30% of the trailer's price, machines (combines, sprayers, seeders, trucks...) the tank's liters x $0.80, a real tank-extension price. Balers pay that for each tank on its own. Pallets and big bags only pay for extra contents. Unloading speed and the crop tank are free.
+CAPACITY: up to the biggest factory tank, the vehicle's own tank price; beyond it, each time the tank doubles: trailers 30% of the trailer's price, machines (combines, sprayers, seeders, trucks...) the tank's liters x $0.80, a real tank-extension price. Balers pay that for each tank on its own, and so does a forage wagon's additive tank. Pallets and big bags only pay for extra contents. Unloading speed and the crop tank are free.
 
 WORKING WIDTH: $250 per meter added beyond the tool's own width. Working speed and usage are free.
 
@@ -154,6 +160,7 @@ Credits: power and gearing maths from the "FS19 torqueScale, HP and Speed calcul
         <sourceFile filename="scripts/SoSettingsEvent.lua"/>
         <sourceFile filename="scripts/SoSettingsMenu.lua"/>
         <sourceFile filename="scripts/SoPricing.lua"/>
+        <sourceFile filename="scripts/SoContractApi.lua"/>
         <sourceFile filename="scripts/DriveTuneMain.lua"/>
     </extraSourceFiles>
 </modDesc>

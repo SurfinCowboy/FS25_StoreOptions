@@ -12,7 +12,7 @@
 
 -- The game's own source does not settle whether a specialization declared in
 -- modDesc ends up named "driveTune" or "<modName>.driveTune" (in game it is
--- "FS25_StoreOptions.driveTune"; "FS25_DriveTune.driveTune" before the rename), so we look
+-- "FS25_SCG_StoreOptions.driveTune": the zip's name comes first), so we look
 -- for both and remember which one exists. Stage 1's log line reports it.
 local function resolveSpecName(baseName)
     baseName = baseName or "driveTune"

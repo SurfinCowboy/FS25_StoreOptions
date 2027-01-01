@@ -88,6 +88,18 @@ local function possibleTypeNames(handle)
 end
 
 
+-- Is this setup of the store item a pallet filler? For a caller that has no vehicle
+-- yet (SoContractApi); apply() asks the vehicle itself.
+function SoCropTank.isPalletFillerSetup(storeItem, configurations)
+    local typeItems = storeItem.configurations ~= nil and storeItem.configurations.vehicleType or nil
+    local chosen = typeItems ~= nil and typeItems[configurations.vehicleType or 1] or nil
+    if chosen == nil or chosen.vehicleType == nil or g_vehicleTypeManager == nil then
+        return false
+    end
+    return isPalletFillerType(g_vehicleTypeManager:getTypeByName(chosen.vehicleType, storeItem.customEnvironment))
+end
+
+
 -- True when every type this store item can be is a pallet filler.
 local function isOnlyPalletFiller(handle, customEnvironment)
     if g_vehicleTypeManager == nil then

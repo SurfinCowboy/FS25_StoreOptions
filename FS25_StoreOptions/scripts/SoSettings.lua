@@ -9,7 +9,7 @@
 --   Cargo weight          Real / Reduced / None   (enlarged tanks only)
 --
 -- Decided with Surfin (2026-11-07/08):
---   * Stored PER SAVEGAME, in <savegame folder>/FS25_StoreOptions.xml, the way
+--   * Stored PER SAVEGAME, in <savegame folder>/FS25_SCG_StoreOptions.xml, the way
 --     our own FS25_FlexibleContracts does it (FlexibleContracts.lua:582-746):
 --     read once the map is loaded, which is before any vehicle loads
 --     (FSBaseMission.lua:1191 then :1219 -> Mission00:loadVehicles), and
@@ -36,7 +36,13 @@
 
 SoSettings = {}
 SoSettings.TAG = "[StoreOptions]"
-SoSettings.FILE_NAME = "FS25_StoreOptions.xml"
+-- 0.9.16.1: renamed with the zip. A save that only has the old file is still read
+-- (getReadPath); its next save writes the new one. Same way as our own Flexible Contracts.
+SoSettings.FILE_NAME = "FS25_SCG_StoreOptions.xml"
+SoSettings.OLD_FILE_NAME = "FS25_StoreOptions.xml"
+-- The zip names this mod had before. Loaded next to this one, both would change
+-- the same vehicles (warnAboutOldCopy below).
+SoSettings.OLD_NAMES = { "FS25_StoreOptions", "FS25_DriveTune" }
 SoSettings.XML_ROOT = "storeOptions"
 
 -- Cargo weight choices, in the order the menu lists them.
@@ -289,6 +295,18 @@ function SoSettings.getPath()
 end
 
 
+-- The file this save has now: the new name, or the old one in a save the renamed
+-- mod has not saved yet. The old file is never read again once the new one exists.
+function SoSettings.getReadPath()
+    local path = SoSettings.getPath()
+    if path == nil or fileExists(path) then
+        return path
+    end
+    local oldPath = g_currentMission.missionInfo.savegameDirectory .. "/" .. SoSettings.OLD_FILE_NAME
+    return fileExists(oldPath) and oldPath or path
+end
+
+
 local function isWeight(mode)
     for _, known in ipairs(SoSettings.WEIGHTS) do
         if known == mode then
@@ -372,7 +390,7 @@ function SoSettings.load()
     -- answer turns this off below.
     SoSettings.askPricing = true
 
-    local path = SoSettings.getPath()
+    local path = SoSettings.getReadPath()
     local from = "defaults (new save)"
     if path ~= nil and fileExists(path) then
         local xml = loadXMLFile("StoreOptionsSettings", path)
@@ -511,7 +529,9 @@ function SoSettings.saveValuesNow()
         SoSettings.pendingWrite = true
         return
     end
-    local path = SoSettings.getPath()
+    -- 0.9.16.1: in a save that still has only the old file, the switches go into
+    -- that one. A new file here would have no paid records, and it would be read first.
+    local path = SoSettings.getReadPath()
     if path == nil or not fileExists(g_currentMission.missionInfo.savegameDirectory .. "/careerSavegame.xml") then
         print(string.format("%s settings not written yet: this game has never been saved (they go in with its first save)", SoSettings.TAG))
         return
@@ -620,7 +640,7 @@ function SoSettings.setEngineTuning(isOn)
         for _, vehicle in ipairs(allVehicles()) do
             local spec = DriveTune.getSpec(vehicle)
             if isRealVehicle(vehicle) and spec ~= nil and spec.hasTune then
-                local ok, err = pcall(DriveTune.applyTune, vehicle, isOn, nil, true)
+                local ok, err = pcall(DriveTune.applyTune, vehicle, isOn, true)
                 if ok then
                     changed = changed + 1
                 else
@@ -947,6 +967,29 @@ local function checkWaiting(elapsed)
 end
 
 
+-- 0.9.16.0: a running contract keeps its own list of the machines it lent
+-- (AbstractMission.vehicles). The game's own reset tells it "this one became that
+-- one" (Vehicle:reset publishes VEHICLE_RESET; AbstractMission:onVehicleReset swaps
+-- them). Our reload didn't, so the contract kept the deleted machine and lost the
+-- new one. Same message, before the old ones are deleted; borrowed machines only.
+-- Returns how many were handed over.
+function SoSettings.tellContracts(oldVehicles, newVehicles)
+    local newById = {}
+    for _, vehicle in ipairs(newVehicles) do
+        newById[vehicle:getUniqueId()] = vehicle
+    end
+    local count = 0
+    for _, old in ipairs(oldVehicles) do
+        local new = newById[old:getUniqueId()]
+        if new ~= nil and old.propertyState == VehiclePropertyState.MISSION then
+            g_messageCenter:publish(MessageType.VEHICLE_RESET, old, new)
+            count = count + 1
+        end
+    end
+    return count
+end
+
+
 function SoSettings.reloadVehicles(vehicles)
     local mission = g_currentMission
     local system = mission ~= nil and mission.vehicleSystem or nil
@@ -1005,6 +1048,12 @@ function SoSettings.reloadVehicles(vehicles)
     local function onLoaded(_, loaded, loadState, _)
         local success = loadState == VehicleLoadingState.OK and #loaded == #affected
         if success then
+            local ok, result = pcall(SoSettings.tellContracts, affected, loaded)
+            if not ok then
+                Logging.error("%s could not tell the contracts about reloaded machines: %s", SoSettings.TAG, tostring(result))
+            elseif result > 0 then
+                print(string.format("%s %d borrowed contract machine(s) reloaded and handed back to their contract", SoSettings.TAG, result))
+            end
             for _, vehicle in ipairs(affected) do
                 vehicle:delete()
             end
@@ -1302,8 +1351,31 @@ local function askPricing()
         return
     end
     YesNoDialog.show(SoSettings.onPricingAnswered, SoSettings,
-        textOr("SO_ask_pricing", "Store Options: should the shop options cost money?\n\nFree: every option is free.\nPaid: engine power, the Mole, bigger tanks, working width and heavier hang-on weights cost a realistic price. Upgrades already on your vehicles are never charged.\n\nYou can change this any time in ESC > ModHub."),
+        textOr("SO_ask_pricing", "Store Options: should the shop options cost money?\n\nFree: every option is free.\nPaid: engine power, the Mole, bigger tanks, working width and heavier hang-on weights cost a realistic price. Upgrades already on your vehicles are never charged.\n\nYou can change this any time in ESC, Settings, General (or under ModHub, if you use ModSettingsHub)."),
         textOr("SO_ask_pricing_title", "Store Options"), textOr("SO_pricing_paid", "Paid"), textOr("SO_pricing_free", "Free"))
+end
+
+
+-- 0.9.16.1: says so once, in the log and on screen, when an older zip of this
+-- mod is switched on too. It changes nothing by itself. Asked from update,
+-- when every mod is loaded (the game fills g_modIsLoaded one mod at a time).
+-- Returns true when it opened a message.
+function SoSettings.warnAboutOldCopy()
+    SoSettings.oldCopyChecked = true
+    for _, modName in ipairs(SoSettings.OLD_NAMES) do
+        if g_modIsLoaded ~= nil and g_modIsLoaded[modName] == true then
+            Logging.error("%s an older copy of this mod is switched on too: %s.zip. Both change the same vehicles. Quit without saving, delete %s.zip and load the save again.",
+                SoSettings.TAG, modName, modName)
+            if InfoDialog ~= nil and InfoDialog.show ~= nil and not SoSettings.isDedicated() then
+                InfoDialog.show(string.format(textOr("SO_old_copy",
+                    "Store Options is switched on twice: %s.zip is its old file.\n\nQuit without saving, delete %s.zip from your mods folder, then load this save again."),
+                    modName, modName))
+                return true
+            end
+            return false
+        end
+    end
+    return false
 end
 
 
@@ -1321,6 +1393,14 @@ function SoSettings:update(dt)
     end
     if not dedicated and (g_gui == nil or g_gui:getIsGuiVisible()) then
         return
+    end
+    if not SoSettings.oldCopyChecked and g_currentMission ~= nil and g_currentMission.isMissionStarted then
+        local ok, result = pcall(SoSettings.warnAboutOldCopy)
+        if not ok then
+            Logging.error("%s could not check for an older copy: %s", SoSettings.TAG, tostring(result))
+        elseif result then
+            return   -- the pricing question waits until the message is closed
+        end
     end
     if SoSettings.askPricing and SoSettings.loaded and g_currentMission ~= nil and g_currentMission.isMissionStarted then
         local ok, err = pcall(askPricing)

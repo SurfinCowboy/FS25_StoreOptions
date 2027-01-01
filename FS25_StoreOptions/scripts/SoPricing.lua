@@ -20,7 +20,7 @@
 --     Colossus pack was only the idea).
 --   * HANG-ON WEIGHTS (0.9.15.0, Surfin D6): $1.25 per kg above stock. Tractor
 --     ballast is always free.
---   * MOLE (0.9.15.17, Surfin 2026-12-20): SoMole.PRICE, what Beretta_HD's own mod asks.
+--   * MOLE (0.9.15.17, Surfin 2026-12-20): SoMole.priceOf, what Beretta_HD's own mod asks.
 --     It counts as engine power and replaces that price: the Engine power row is
 --     hidden and ignored under a Mole, so a leftover tune there costs nothing.
 --     Sharing the "engine" record: a tune already paid for counts toward it.
@@ -108,7 +108,7 @@ function SoPricing.enginePrice(storeItem, configurations)
         return 0
     end
     if SoMole ~= nil and SoMole.isChosen(storeItem, configurations) then
-        return SoMole.PRICE
+        return SoMole.priceOf(storeItem, configurations)
     end
     local item = configItemOf(storeItem, "dtPower", configurations)
     if item == nil or item.dtFactor == nil or item.dtFactor <= 1.0001 then
@@ -211,8 +211,46 @@ local function balerPrice(numbers)
 end
 
 
+-- A forage wagon's additive tank (0.9.15.19): priced on its own, the way balers
+-- pay for theirs (10 -> 5,000 l is about $72). Put in with the crop tank, a
+-- trailer's 30% per doubling of a $165,000 wagon would make it thousands.
+local function ownTankPrice(storeItem, fillIndex, configurations, configurationData)
+    local items = storeItem.configurations ~= nil and storeItem.configurations[SoValueConfig.CAPACITY] or nil
+    local item = items ~= nil and items[1] or nil
+    local stock = SoValueConfig.ownTankStock(item, fillIndex)
+    if stock <= 0 then
+        return 0, nil
+    end
+    local unit = item.soOwnTank.unit
+    return balerPrice({ stocks = { [unit] = stock },
+        factors = { [unit] = SoValueConfig.getTankFactor(item, configurations, configurationData, unit) } })
+end
+
+
+local cargoPrice
+
 -- Returns the price and, per tank (fill unit number), its share of it.
 function SoPricing.capacityPrice(storeItem, configurations, configurationData)
+    local total, shares = cargoPrice(storeItem, configurations, configurationData)
+    if (SoSettings ~= nil and not SoSettings.isCapacityOn())
+        or SoValueConfig.hasOldRow(storeItem, SoValueConfig.OLD_CAPACITY_ROW) then
+        return total, shares
+    end
+    local ownTotal, ownShares = ownTankPrice(storeItem, SoValueConfig.fillUnitIndexFor(storeItem, configurations),
+        configurations, configurationData)
+    if ownShares ~= nil then
+        shares = shares or {}
+        for unit, amount in pairs(ownShares) do
+            shares[unit] = amount
+        end
+        total = total + ownTotal
+    end
+    return total, shares
+end
+
+
+-- The cargo tanks' part of it.
+function cargoPrice(storeItem, configurations, configurationData)
     if SoSettings ~= nil and not SoSettings.isCapacityOn() then
         return 0
     end
